@@ -161,13 +161,13 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(PlayerState, position, lives, points, id, nam
 /// Trimmed bullet state for rendering; `type` mirrors `BulletType` and
 /// `active` marks pool slots currently in flight.
 struct BulletState {
+  BulletId id{};
   mathlib::Vec3f position{};
   BulletType type{};
-  bool active{};
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BulletState, position, type, active)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BulletState, id, position, type)
 
-using BulletsPoolState = std::array<BulletState, MAX_BULLETS>;
+using ActiveBulletsPoolState = std::vector<BulletState>;
 
 struct BossState {
   mathlib::Vec3f position{};
@@ -180,7 +180,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BossState, position, active, health, max_heal
 using EnemiesPoolState = std::array<std::pair<bool, EnemyType>, ENEMY_COLS * MAX_ENEMY_ROWS>;
 
 struct CommonGameState {
-  BulletsPoolState bullets{};
+  ActiveBulletsPoolState bullets{};
 };
 
 struct CoopGameState : CommonGameState {

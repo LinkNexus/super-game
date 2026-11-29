@@ -1,7 +1,7 @@
 #pragma once
 
 #include "shared/sim/constants.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
 #include "shared/sim/types.h"
 #include <array>
 #include <mathlib.hpp>
@@ -25,18 +25,22 @@ struct PlayerSimState {
 
   /// Resets this player to their starting position/lives/points and
   /// assigns @p id.
-  void init(PlayerId id, LinearEntrance entrance, int lives,
-            float orientation = 0.0f);
+  void init(PlayerId id, LinearEntrance entrance, int lives, float orientation = 0.0f);
 
   /// Activates the first free slot in @p bullets as a new player-owned
   /// bullet fired from this player's current position.
-  void spawnBullet(std::array<BulletSimState, MAX_BULLETS> &bullets) const;
+  void spawnBullet(BulletsPool &bulletsPool) const;
 
   /// Applies one tick of movement from @p input and, if @p can_fire_bullets
   /// is true and the fire cooldown has elapsed, spawns a bullet.
-  void step(const mathlib::Vec3f &direction, const mathlib::Cuboidf &bounds,
-            float dt, std::array<BulletSimState, MAX_BULLETS> &bullets,
-            bool isShooting, bool canShoot);
+  void step(
+      const mathlib::Vec3f &direction,
+      const mathlib::Cuboidf &bounds,
+      float dt,
+      BulletsPool &bulletsPool,
+      bool isShooting,
+      bool canShoot
+  );
 
   [[nodiscard]]
   mathlib::Cuboidf getHitBox() const;

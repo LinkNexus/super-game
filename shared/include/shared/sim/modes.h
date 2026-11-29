@@ -1,27 +1,23 @@
 #pragma once
 
 #include "shared/helpers.h"
+#include "shared/sim/helpers.h"
 #include "shared/sim/messages.h"
 #include "shared/sim/world.h"
 #include <variant>
 
 namespace shared::sim {
-static inline void stepBullets(BulletsPool &bullets, const mathlib::Cuboidf &bounds, float dt) {
-  for (auto &bullet : bullets) {
-    if (bullet.active) {
-      bullet.step(bounds, dt);
-    }
-  }
-}
+static inline void setBulletsPoolState(ActiveBulletsPoolState &state, BulletsPool &pool) {
+  state.clear();
+  state.reserve(pool.bullets.size());
 
-static inline void setBulletsPoolState(BulletsPoolState &state, BulletsPool &pool) {
-  for (std::size_t idx = 0; idx < pool.size(); ++idx) {
-    auto &bullet_state = state[idx];
-    auto &bullet = pool[idx];
-
-    bullet_state.position = bullet.position;
-    bullet_state.type = bullet.type;
-    bullet_state.active = bullet.active;
+  for (const auto &bullet : pool.bullets) {
+    if (bullet.active)
+      state.push_back({
+          .id = bullet.id,
+          .position = bullet.position,
+          .type = bullet.type,
+      });
   }
 }
 
@@ -71,7 +67,7 @@ private:
   }
 
   void checkCollisions() {
-    for (auto &bullet : bullets_pool_) {
+    for (auto &bullet : bullets_pool_.bullets) {
       if (!bullet.active)
         continue;
 
@@ -99,7 +95,7 @@ private:
               bullet.active = false;
 
               for (auto &player : players_) {
-                if (player && player->id == bullet.owner_id) {
+                if (player && bullet.owner_id && player->id == bullet.owner_id.value()) {
                   player->points += POINTS_PER_HIT;
                   break;
                 }
@@ -156,11 +152,13 @@ public:
       players_[slot].emplace().init(*id, W::playerEntrance(0.0f), INITIAL_PLAYER_LIVES, 0.0f);
     }
 
-    enemies_pool_.init(W::formationEntrance, initial_player_count_, W::formationSlot);
+    enemies_pool_.init(
+        W::formationEntrance, initial_player_count_, W::formationSlot, W::activeRows
+    );
 
     boss_ = BossSimState();
     phase_ = CoopGamePhase::PLAYERS_ENTRANCE;
-    bullets_pool_.fill(BulletSimState());
+    bullets_pool_.init();
   }
 
   template <std::size_t N>
@@ -228,7 +226,7 @@ public:
             W::moveFormation(formation_motion_, aliveExtents.value(), dt), dt, bullets_pool_
         );
 
-      stepBullets(bullets_pool_, W::BULLET_BOUNDS, dt);
+      bullets_pool_.step(W::BULLET_BOUNDS, dt);
 
       checkCollisions();
 
@@ -253,7 +251,7 @@ public:
     case CoopGamePhase::BOSS_ENTRANCE: {
       stepPlayers();
       boss_.stepEntrance(dt);
-      stepBullets(bullets_pool_, W::BULLET_BOUNDS, dt);
+      bullets_pool_.step(W::BULLET_BOUNDS, dt);
 
       if (boss_.isEntranceComplete())
         phase_ = CoopGamePhase::FIGHT_BOSS;
@@ -282,7 +280,7 @@ public:
           dt,
           bullets_pool_
       );
-      stepBullets(bullets_pool_, W::BULLET_BOUNDS, dt);
+      bullets_pool_.step(W::BULLET_BOUNDS, dt);
 
       checkCollisions();
 
@@ -407,7 +405,7 @@ private:
   }
 
   void checkCollisions() {
-    for (auto &bullet : bullets_pool_) {
+    for (auto &bullet : bullets_pool_.bullets) {
       if (!bullet.active)
         continue;
 
@@ -433,7 +431,7 @@ private:
 
         auto ownerIsInTeam =
             std::any_of(team->players.begin(), team->players.end(), [&bullet](const auto &player) {
-              return player && player->id == bullet.owner_id;
+              return player && bullet.owner_id && player->id == bullet.owner_id.value();
             });
 
         if (ownerIsInTeam)
@@ -457,6 +455,7 @@ private:
 
 public:
   void start(const PvPGameTeamRosters &ids) {
+    teams_.fill(std::nullopt);
     TeamCount teamSlot{0};
 
     const auto teamCount = count_optional(ids);
@@ -491,7 +490,7 @@ public:
     }
 
     phase_ = PvPGamePhase::PLAYERS_ENTRANCE;
-    bullets_pool_.fill(BulletSimState());
+    bullets_pool_.init();
   }
 
   template <std::size_t N>
@@ -548,7 +547,7 @@ public:
         }
       }
 
-      stepBullets(bullets_pool_, W::BULLET_BOUNDS, dt);
+      bullets_pool_.step(W::BULLET_BOUNDS, dt);
 
       checkCollisions();
 

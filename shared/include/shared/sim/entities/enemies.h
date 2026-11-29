@@ -1,7 +1,7 @@
 #pragma once
 
 #include "shared/sim/constants.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
 #include "shared/sim/types.h"
 #include <array>
 #include <cstddef>
@@ -22,7 +22,7 @@ struct EnemySimState {
 
   /// Activates the first free slot in @p bullets as a new enemy-owned
   /// bullet fired downward from this enemy's current position.
-  void spawnBullet(std::array<BulletSimState, MAX_BULLETS> &bullets) const;
+  void spawnBullet(BulletsPool &bulletsPool) const;
 
   [[nodiscard]]
   mathlib::Cuboidf getHitBox() const;
@@ -34,19 +34,12 @@ struct EnemySimState {
 struct EnemiesPoolSimState {
   using GetSlotFn = mathlib::Vec3f (*)(EnemyCount, EnemyCount);
   using GetEntranceFn = LinearEntrance (*)(EnemyCount);
+  using GetEnemiesRowsFn = EnemyCount (*)(EnemyCount);
 
   static constexpr auto SPACING_X = 40.0f;
   static constexpr auto SPACING_Z = 40.0f;
   static constexpr auto PITCH_Z = EnemySimState::SIZE.z + SPACING_Z;
   static constexpr auto PITCH_X = EnemySimState::SIZE.x + SPACING_X;
-
-  static constexpr std::array<std::pair<PlayerCount, EnemyCount>, MAX_PLAYERS_COOP>
-      ROWS_PER_PLAYERS_COUNT = {
-          {{MAX_PLAYERS_COOP, MAX_ENEMY_ROWS},
-           {MAX_PLAYERS_COOP - 1, MAX_ENEMY_ROWS - 2},
-           {MAX_PLAYERS_COOP - 2, MAX_ENEMY_ROWS - 3},
-           {MAX_PLAYERS_COOP - 3, MAX_ENEMY_ROWS - 5}}
-  };
 
   EnemyCount active_rows{};
   std::array<EnemySimState, MAX_ENEMY_ROWS * ENEMY_COLS> enemies{};
@@ -58,15 +51,17 @@ struct EnemiesPoolSimState {
   /// rows (per @p playersCount, see ROWS_PER_PLAYERS_COUNT) alive and the
   /// rest dead, and resets formation position/direction.
   void init(
-      GetEntranceFn entranceFn, PlayerCount playersCount, EnemiesPoolSimState::GetSlotFn getSlotFn
+      GetEntranceFn entranceFn,
+      PlayerCount playersCount,
+      EnemiesPoolSimState::GetSlotFn getSlotFn,
+      GetEnemiesRowsFn getEnemiesRowsFn
   );
 
   void stepEntrance(float dt);
 
   /// Advances one tick of the fight: side-to-side movement with a
   /// step-down on hitting a screen edge, and enemy shooting.
-  void
-  step(mathlib::Vec3f offsetDelta, float dt, std::array<BulletSimState, MAX_BULLETS> &bullets_pool);
+  void step(mathlib::Vec3f offsetDelta, float dt, BulletsPool &bulletsPool);
 
   /// @return true once every enemy in the grid has been marked dead.
   bool allEnemiesDefeated();

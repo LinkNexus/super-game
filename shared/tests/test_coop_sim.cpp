@@ -328,11 +328,110 @@ TEST(boss_difficulty_scales_with_the_count_it_is_given) {
   CHECK_EQ(full.health, full.max_health);
 
   CHECK(full.spread_shot_bullets_count > solo.spread_shot_bullets_count);
-  CHECK(full.successive_shots_bullets_count > solo.successive_shots_bullets_count);
 
-  // A full roster gets the top of both tables.
+  // A full roster gets the spread's cap.
   CHECK_EQ(full.spread_shot_bullets_count, BossSimState::MAX_SPREAD_SHOT_BULLETS);
-  CHECK_EQ(full.successive_shots_bullets_count, BossSimState::MAX_SUCCESSIVE_SHOTS_BULLETS);
+}
+
+// --- Difficulty formulas (L87) ---------------------------------------------
+// Each value is `solo + perExtra · (n − 1)`, rounded; these pin today's
+// numbers, which L87 keeps. Enemies are a count the world fits to its layout:
+// Flat rounds 30, 47, 63, 80 to whole rows, giving back 3, 5, 6, 8 rows.
+
+/// A match of @p N players with ids 1..N, one idle step in.
+template <std::size_t N>
+CoopGameState startedWith() {
+  PlayerIds<N> ids{};
+  for (std::size_t i = 0; i < N; ++i)
+    ids[i] = static_cast<PlayerId>(i + 1);
+
+  Sim sim;
+  sim.start(ids);
+
+  CoopGameState state{};
+  const CoopInputs idle{};
+  sim.step(state, idle, FIXED_DT);
+  return state;
+}
+
+TEST(coop_enemy_count_follows_the_formula) {
+  CHECK_EQ(aliveEnemies(startedWith<1>()), 30u);
+  CHECK_EQ(aliveEnemies(startedWith<2>()), 50u);
+  CHECK_EQ(aliveEnemies(startedWith<3>()), 60u);
+  CHECK_EQ(aliveEnemies(startedWith<4>()), 80u);
+}
+
+/// Flat fits the count to whole rows: a row is all alive or all dead.
+TEST(coop_flat_fills_whole_rows_only) {
+  const auto check = [](const CoopGameState &state) {
+    for (std::size_t row = 0; row < MAX_ENEMY_ROWS; ++row) {
+      const auto first = state.enemies[row * ENEMY_COLS].first;
+      for (std::size_t col = 1; col < ENEMY_COLS; ++col)
+        CHECK_EQ(state.enemies[row * ENEMY_COLS + col].first, first);
+    }
+  };
+
+  check(startedWith<1>());
+  check(startedWith<2>());
+  check(startedWith<3>());
+  check(startedWith<4>());
+}
+
+TEST(boss_health_follows_the_formula) {
+  for (PlayerCount n = 1; n <= MAX_PLAYERS_COOP; ++n) {
+    BossSimState boss{};
+    boss.init(FlatWorld::BOSS_ENTRANCE, n);
+    CHECK_EQ(boss.max_health, static_cast<BossHealth>(100 * n));
+  }
+}
+
+TEST(boss_spread_follows_the_formula) {
+  constexpr std::array<BulletCount, MAX_PLAYERS_COOP> expected{10, 12, 14, 16};
+
+  for (PlayerCount n = 1; n <= MAX_PLAYERS_COOP; ++n) {
+    BossSimState boss{};
+    boss.init(FlatWorld::BOSS_ENTRANCE, n);
+    CHECK_EQ(boss.spread_shot_bullets_count, expected[n - 1]);
+    CHECK(boss.spread_shot_bullets_count <= BossSimState::MAX_SPREAD_SHOT_BULLETS);
+  }
+}
+
+/// How many volleys one burst fires with @p n players. Each volley sends one
+/// bullet per player, so the volley count is the burst's length; bullets
+/// aren't stepped, so they all stay in the pool to be counted.
+std::size_t burstVolleys(PlayerCount n) {
+  BossSimState boss{};
+  boss.init(FlatWorld::BOSS_ENTRANCE, n);
+  boss.shooting_pattern = BossPattern::SUCCESSIVE_SHOTS;
+
+  std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> players{};
+  for (PlayerCount i = 0; i < n; ++i)
+    players[i] = mathlib::Vec3f{-150.0f + 100.0f * i, 0, -340};
+
+  BulletsPool pool{};
+  pool.init();
+
+  for (int tick = 0; tick < 10000 && boss.shooting_pattern == BossPattern::SUCCESSIVE_SHOTS;
+       ++tick)
+    boss.spawnBullets(&FlatWorld::bossBulletsSpreadDirections, FIXED_DT, players, pool);
+
+  REQUIRE(boss.shooting_pattern == BossPattern::SPREAD_SHOT);
+
+  const auto fired = std::count_if(pool.bullets.begin(), pool.bullets.end(), [](const auto &b) {
+    return b.active;
+  });
+  REQUIRE(fired % n == 0);
+  return static_cast<std::size_t>(fired) / n;
+}
+
+/// A volley already scales with n (one bullet per player), so the burst's
+/// length must not scale too.
+TEST(boss_burst_length_is_the_same_for_every_player_count) {
+  const auto solo = burstVolleys(1);
+  CHECK(solo > 0u);
+
+  for (PlayerCount n = 2; n <= MAX_PLAYERS_COOP; ++n)
+    CHECK_EQ(burstVolleys(n), solo);
 }
 
 } // namespace

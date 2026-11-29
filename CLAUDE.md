@@ -42,8 +42,9 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
     (separate types, not a mode flag; `start<N>`/`step<N>` take the player count as a template
     parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`).
     `world.h` holds the `World` concept and `FlatWorld`, the 2D world: field bounds (centred
-    on the origin), entrances, movement rules and the boss's fan. `entities/` has one `SimState` struct + update logic per
-    entity (`player`, `bullet`, `enemies`, `boss`); they take values from the world, never the
+    on the origin), entrances, movement rules and the boss's fan, and `RailWorld` (the 3D world,
+    player part only so far). `entities/` has one `SimState` struct + update logic per
+    entity (`player`, `bullets` — a pool that stamps each bullet with an id, `enemies`, `boss`); they take values from the world, never the
     world itself, and never cross the wire.
   - `sim/messages.h` — the trimmed wire structs (`PlayerInput`, game states, lobby updates,
     `ServerMessageType`/`ClientMessageType`); not templated on the world. `wire.h` encodes/
@@ -82,7 +83,11 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
 - **Entity sizes are full extents** (`Vec3f SIZE`, as mathlib's `fromCenterAndSize` expects).
   Halves are derived (`HALF_SIZE = SIZE / 2`), never set by hand.
 - **Positive `orientation` is counter-clockwise as seen on the Flat screen** (x right, z up),
-  which is a rotation around **-y** (`rotatedAroundAxis(-unitY, θ)`), not +y.
+  which is a rotation around **-y** (`rotatedAroundAxis(-unitY, θ)`), not +y. The Flat
+  screen is the field seen from below (-y side), so on Rail, seen from behind the player
+  (facing +z), `+x` is the player's **left** and the same orientation turns clockwise. Each
+  world maps buttons accordingly (`RailWorld::moveDirection`: `LEFT` → `+x`); renderers
+  never mirror an axis.
 - **No mode checks inside update functions.** Rule differences (Coop/PvP now, Flat/Rail in
   Phase 6) are separate types or composed parts, not `if (mode)` branches.
 

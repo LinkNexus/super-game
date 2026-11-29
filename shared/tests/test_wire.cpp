@@ -8,6 +8,7 @@
 /// subprotocols the client offers, in its order of preference.
 
 #include "nlohmann/json.hpp"
+#include "shared/sim/messages.h"
 #include "shared/wire.h"
 #include "test_harness.h"
 #include <optional>
@@ -138,4 +139,60 @@ TEST(subprotocol_names_negotiate_back_to_their_format) {
            std::string("supergame.json"));
   CHECK_EQ(std::string(shared::subprotocolName(WireFormat::MSGPACK)),
            std::string("supergame.msgpack"));
+}
+
+// --- Bullets (L86) ----------------------------------------------------------
+// Snapshots carry only the bullets in flight, each with its sim-stamped id;
+// clients pair bullets across snapshots by that id.
+
+namespace {
+
+shared::sim::PvPGameState stateWithTwoBullets() {
+  shared::sim::PvPGameState state{};
+
+  shared::sim::BulletState first{};
+  first.id = 7;
+  first.position = {-120.5f, 0, 33.25f};
+  first.type = shared::sim::BulletType::PLAYER;
+
+  // Past 16 bits, so a narrower id type would truncate it.
+  shared::sim::BulletState second{};
+  second.id = 70000;
+  second.position = {64, 0, -310};
+  second.type = shared::sim::BulletType::PLAYER;
+
+  state.bullets.push_back(first);
+  state.bullets.push_back(second);
+  return state;
+}
+
+void checkBulletsSurvive(WireFormat format) {
+  const auto sent = stateWithTwoBullets();
+  const nlohmann::json payload = sent;
+
+  const auto received =
+      shared::decode(shared::encode(payload, format), format).get<shared::sim::PvPGameState>();
+
+  REQUIRE(received.bullets.size() == 2u);
+  for (std::size_t i = 0; i < 2; ++i) {
+    CHECK_EQ(received.bullets[i].id, sent.bullets[i].id);
+    CHECK_NEAR(received.bullets[i].position.x, sent.bullets[i].position.x, 0.001);
+    CHECK_NEAR(received.bullets[i].position.z, sent.bullets[i].position.z, 0.001);
+  }
+}
+
+} // namespace
+
+TEST(bullet_ids_survive_a_json_round_trip) { checkBulletsSurvive(WireFormat::JSON); }
+
+TEST(bullet_ids_survive_a_msgpack_round_trip) { checkBulletsSurvive(WireFormat::MSGPACK); }
+
+/// The list holds only bullets in flight, so a per-bullet `active` flag would
+/// be dead weight on every snapshot.
+TEST(a_bullet_on_the_wire_has_no_active_flag) {
+  const nlohmann::json payload = stateWithTwoBullets();
+
+  REQUIRE(payload.contains("bullets"));
+  CHECK(!payload["bullets"][0].contains("active"));
+  CHECK(payload["bullets"][0].contains("id"));
 }

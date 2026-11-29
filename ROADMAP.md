@@ -12,16 +12,19 @@ entries appear here as one-line stubs so the numbering stays readable.
 
 ---
 
-## Where things stand — 2026-11-26 (run on branch `l85`)
+## Where things stand — 2026-11-29 (run on branch `l86`)
 
-**Last run: L85 — origin at the field's centre, field split from screen. Done; PR open.**
-All four suites pass, and matches were played on both clients. One gameplay change: the
-formation now starts centred, 32 units right of before. Full record in
+**Last run: L86 (bullet ids, only active bullets on the wire), L87 (difficulty formulas) and
+L44 (Rail steering). Done; PR open.** All four suites pass, and matches were played. Also
+fixed: `PvPGameSim::start` ran off `teams_` when a sim was started twice. Full record in
 the [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline).
+Small cleanup left from L87: delete the commented-out tables in `boss.h`, make `scaled`'s
+`perExtraDen` an `int`.
 
-**Next run: not chosen.** Candidates: L44 (Rail steering, the next Phase 6 step), or the PvP
-gameplay design together with L84 (a wider field — now just a `FIELD_BOUNDS` and screen-size
-change). L33's open question remains a small decision for any run.
+**Next run: L45 (the rail: Rail's formation in layers along `z`).** It starts with the
+`MAX_ENEMIES` capacity (the pool and the wire's enemy array still use `MAX_ENEMY_ROWS *
+ENEMY_COLS`) and Rail's `activeRows`, then decides the bullet pool size for the deep corridor.
+PvP gameplay with L84 comes later; L33's open question stays a small decision for any run.
 
 **Decided (2026-11-10), still standing:** the game and its C++ come first, Phase 7 (the
 leaderboard) waits until after Phase 6, and `client/` stays and is ported through sim changes.
@@ -251,7 +254,8 @@ dimensionality axis next to Coop/PvP. 3D-specific features are still undesigned.
   inputs, scoring and the wire format are written once.
 - **Axes have fixed meanings in both modes:** `x` = lateral, `y` = height, `z` = depth (the
   advance axis: formations approach and bullets fly along it). **2D is the 3D game seen from
-  above with `y` pinned to 0.** Not "today's 2D plus a `z`": the sim's current `y` (the advance
+  below with `y` pinned to 0** (corrected 2026-11-28: with right-handed axes, `x` right and `z` up
+  on screen puts the viewer on the `-y` side; it never mattered while everything sat at `y = 0`). Not "today's 2D plus a `z`": the sim's current `y` (the advance
   axis since L56) becomes `z`, so shared systems never need to know which mode they're in. The
   2D renderer draws `(x, z)`. Enforce `y == 0` in one place in flat mode, not per call site.
 - **Rules differ per dimension, so split them like Coop/PvP (L28):** player bounds (1-DOF vs.
@@ -344,12 +348,11 @@ with each fight phase: an ellipse in phase 1, then a figure-eight, faster in pha
 - **Capacity:** one `MAX_ENEMIES = 80` replaces `MAX_ENEMY_ROWS * ENEMY_COLS` for the pool and
   the wire's enemy array, with `static_assert(W::FORMATION.size() <= MAX_ENEMIES)` per world.
   Raise it deliberately if a world needs more.
-- **Open (decide at L45): difficulty per world.** `ROWS_PER_PLAYERS_COUNT` trims Flat's `z`
-  slices; on Rail, 2 layers is too coarse, so it would trim `y` rows instead. Either a table plus
-  the axis it trims, or `W::activeEnemies(playerCount, ix, iy, iz) -> bool`. For L43, move
-  today's table into `Flat` unchanged.
+- **Decided (2026-11-29, L87): difficulty per world.** The formula gives an enemy *count*; each
+  world fits it to its layout (Flat: nearest whole row along `z`; Rail: height rows within its
+  layers). *Was open:* a table plus the axis it trims, or `W::activeEnemies(...)`.
 
-**Idea (2026-10-25), not yet a task: player counts from formulas, not tables.** Today the caps
+**Idea (2026-10-25): player counts from formulas, not tables.** *The formula half is L87 (2026-11-29).* Today the caps
 are fixed (`MAX_PLAYERS_COOP`, `MAX_TEAMS × MAX_PLAYERS_PER_TEAM`) and enemy count/difficulty
 come from per-count values. Idea: scale difficulty with formulas in n, and let each consumer
 choose its maximum, which the `N` of `start<N>`/`step<N>` already half-does. 3D is the natural
@@ -369,8 +372,10 @@ All tasks below are Levy's.
 | L42 | **`Vec3D` primitives in `shared/`** | **Mostly done by the `vendor/mathlib` switch:** `mathlib::Vec3f` exists (incl. `rotatedAroundAxis`). **Left:** only a cone-spread helper for L47, if mathlib doesn't cover it. The 3D box landed (`Cuboidf`/`OrientedCuboidf` with `intersects`, used by L43). *Original entry:* Add a 3D vector type alongside the existing `Vec2D` (`math_utils.h`), generalizing the angle/rotation math already built for the boss's spread-shot fan (`Vec2D::rotated`, `angle_between`, `dot_product` — L21) to 3D (e.g. spreading a bullet volley across a cone instead of a 2D arc). |
 | L43 | ✅ Migrate sim positions `Vec2D` → `Vec3D` (with `World`/`Flat`) | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L85 | ✅ Sim origin at the field's centre, field split from screen | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
-| L44 | **Player steering: 2-DOF movement plane** | Today `PlayerSimState::POSITION_Y` is fixed — the player only ever moves in X. On-rails 3D needs real X/Y steering within a bounded plane a fixed distance in front of the camera (Z stays constant for the player; only the *world* advances in Z). Needs a new `UP`/`DOWN` bit on `PlayerInput.buttons` alongside the existing left/right/fire bits. |
-| L45 | **World/enemy Z-advance ("the rail")** | **Shape decided (2026-11-22, Phase 6 above):** a wall facing the player (columns along `x`, rows along `y`), in **layers along `z`**, e.g. 10 × 4 × 2. **Left from L43:** the 2026-11-22 `FormationShape`/`MAX_ENEMIES` change (today `formationSlot` is a `FlatWorld` function and the pool is `ENEMY_COLS * MAX_ENEMY_ROWS`). **Left to design:** Rail's difficulty table; stagger the back layers by half a column/row so they show through the gaps; rows of the back layers start shooting once the one ahead dies (falls out of the shared `z` rule); `reachedPlayer` uses the nearest alive layer (`aliveExtents().min.z`). *Original entry:* Reinterpret the existing enemy row/column formation (`enemy_sim.h`) as an (X,Y) formation plane spawned at a far Z that shrinks toward the player over time, replacing the current "step down the 2D grid" logic — keeps the existing grid/wave structure, just adds depth instead of a full rewrite. |
+| L86 | ✅ Bullet ids; only active bullets on the wire | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
+| L87 | ✅ Difficulty from formulas, not tables | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
+| L44 | ✅ Player steering: 2-DOF movement plane | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
+| L45 | **World/enemy Z-advance ("the rail")** | **Shape decided (2026-11-22, Phase 6 above):** a wall facing the player (columns along `x`, rows along `y`), in **layers along `z`**, e.g. 10 × 4 × 2. **Left from L43:** the 2026-11-22 `FormationShape`/`MAX_ENEMIES` change (today `formationSlot` is a `FlatWorld` function and the pool is `ENEMY_COLS * MAX_ENEMY_ROWS`). **Left to design:** Rail's `activeRows(count)` (L87 gives the count: fit it to height rows within the layers); stagger the back layers by half a column/row so they show through the gaps; rows of the back layers start shooting once the one ahead dies (falls out of the shared `z` rule); `reachedPlayer` uses the nearest alive layer (`aliveExtents().min.z`). *Original entry:* Reinterpret the existing enemy row/column formation (`enemy_sim.h`) as an (X,Y) formation plane spawned at a far Z that shrinks toward the player over time, replacing the current "step down the 2D grid" logic — keeps the existing grid/wave structure, just adds depth instead of a full rewrite. |
 | L46 | **3D collision (AABB → 3D bounding box)** | **Mostly done by L43:** every hitbox is a `mathlib::Cuboidf` and the sim's one test is `mathlib::intersects`. **Hitbox size decided (2026-11-26):** the player keeps `HITBOX_SCALE = 0.92` on the full 40 (36.8 wide), up from the old 18.4 (Levy). **Left:** check the `y` extents once Rail gives entities height (bullets 4 × 4 × 12), and the capsule fallback if Rail speeds ever tunnel. *Original entry:* Generalize the hitbox constants (currently a single `SIZE` per entity, e.g. `PlayerSimState::SIZE`) to width/height/depth, and extend the AABB collision check used throughout `GameSim` to 3 axes. |
 | L47 | **Boss spread-shot fan in 3D** | The existing angle-fan bullet pattern (L21) generalizes from a 2D arc to a 3D cone using the new `Vec3D` rotation math from L42. |
 | L48 | **Third-person 3D camera + rendering (web)** | Web-side, not `client/` (see the Platform note above): a trailing third-person camera and billboards/simple 3D models rendered via the web frontend's 3D stack — most likely WebGPU. Biggest learning curve of this phase either way; the specific API changed (was raylib's `Camera3D`/mesh/lighting surface) but the goal of gaining real 3D rendering experience didn't. |

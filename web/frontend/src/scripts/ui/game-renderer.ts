@@ -228,8 +228,6 @@ function drawPlayer(player: PlayerState, playerIdx: number, color: string) {
 
 function drawBullets(bullets: BulletState[]) {
   for (const bullet of bullets) {
-    if (!bullet.active) continue;
-
     const screenPos = toScreen(bullet.position);
     const size = toScreenSizeVec(appModule.SIM_BULLET_SIZE);
 

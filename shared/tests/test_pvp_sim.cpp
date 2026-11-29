@@ -13,8 +13,11 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <map>
 #include <numbers>
+#include <set>
 #include <utility>
+#include <vector>
 
 using namespace shared::sim;
 using shared::count_optional;
@@ -380,13 +383,8 @@ TEST(pvp_firing_puts_bullets_on_the_wire) {
   for (int tick = 0; tick < 20; ++tick)
     sim.step(state, firing, FIXED_DT);
 
-  std::size_t activeBullets = 0;
-  for (const auto &bullet : state.bullets) {
-    if (bullet.active)
-      ++activeBullets;
-  }
-
-  CHECK(activeBullets > 0);
+  // The wire lists only bullets in flight (L86).
+  CHECK(!state.bullets.empty());
 }
 
 // --- Removal leaves nothing behind (L63) -----------------------------------
@@ -436,6 +434,142 @@ TEST(pvp_last_team_standing_wins_once_the_other_empties) {
   REQUIRE(winner != nullptr);
   CHECK_EQ(winner->outcome, PvPGameTeamOutcome::WON);
   CHECK_EQ(loser->outcome, PvPGameTeamOutcome::LOST);
+}
+
+// --- Bullet ids (L86) -------------------------------------------------------
+// The state carries only bullets in flight, each with an id the sim stamps at
+// spawn. Clients pair bullets across snapshots by id, so an id must follow
+// one bullet for its whole flight and never pass to another.
+
+/// One tick in which only player 1 acts, holding @p buttons.
+void stepPlayerOne(Sim &sim, PvPGameState &state, Button buttons) {
+  PvPInputs inputs{};
+  inputs[0] = PlayerInput{buttons, 1};
+  sim.step(state, inputs, FIXED_DT);
+}
+
+/// A 1v1 past the entrance, with player 1 moved off player 2's column so its
+/// shots fly to the far edge instead of hitting (which would end the match).
+void startOffsetDuel(Sim &sim, PvPGameState &state) {
+  sim.start(rosters({1u, std::nullopt}, {2u, std::nullopt}));
+  REQUIRE(stepThroughEntrance(sim, state));
+
+  for (int tick = 0; tick < 30; ++tick)
+    stepPlayerOne(sim, state, Button::LEFT);
+}
+
+/// The ids in @p state, in the order the state lists them.
+std::vector<uint32_t> bulletIds(const PvPGameState &state) {
+  std::vector<uint32_t> ids;
+  for (const auto &bullet : state.bullets)
+    ids.push_back(bullet.id);
+
+  return ids;
+}
+
+TEST(pvp_state_lists_only_bullets_in_flight) {
+  Sim sim;
+  PvPGameState state{};
+  startOffsetDuel(sim, state);
+
+  CHECK_EQ(state.bullets.size(), 0u);
+
+  stepPlayerOne(sim, state, Button::SHOOT);
+  CHECK_EQ(state.bullets.size(), 1u);
+}
+
+/// Three seconds of fire outlives the first shots (~1.3 s to the far edge),
+/// so freed slots get reused - and a reused slot must get a fresh id.
+TEST(pvp_a_bullet_id_is_never_reused) {
+  Sim sim;
+  PvPGameState state{};
+  startOffsetDuel(sim, state);
+
+  std::set<uint32_t> seen;
+  std::set<uint32_t> previous;
+
+  for (int tick = 0; tick < 180; ++tick) {
+    stepPlayerOne(sim, state, Button::SHOOT);
+    REQUIRE(phaseOf(state) == Phase::PLAYERS_FIGHT);
+
+    std::set<uint32_t> current;
+    for (const auto id : bulletIds(state)) {
+      CHECK(current.insert(id).second); // unique within one state
+
+      // New this tick, so it must never have been seen before.
+      if (!previous.contains(id))
+        CHECK(!seen.contains(id));
+    }
+
+    seen.insert(current.begin(), current.end());
+    previous = std::move(current);
+  }
+
+  // Sanity: the run did fire more shots than were ever in flight at once.
+  CHECK(seen.size() > previous.size());
+}
+
+/// Team 1 faces +z, so a bullet keeping its id between ticks must have moved
+/// forward - an id that jumped to another bullet would show up as a jump back.
+TEST(pvp_a_bullet_keeps_its_id_while_in_flight) {
+  Sim sim;
+  PvPGameState state{};
+  startOffsetDuel(sim, state);
+
+  std::map<uint32_t, float> lastZ;
+
+  for (int tick = 0; tick < 120; ++tick) {
+    stepPlayerOne(sim, state, Button::SHOOT);
+
+    std::map<uint32_t, float> currentZ;
+    for (const auto &bullet : state.bullets) {
+      currentZ[bullet.id] = bullet.position.z;
+
+      if (const auto it = lastZ.find(bullet.id); it != lastZ.end())
+        CHECK(bullet.position.z > it->second);
+    }
+
+    lastZ = std::move(currentZ);
+  }
+}
+
+/// Ids come from the sim alone, so the same inputs give the same ids - which
+/// is what keeps a local game and its online replay in agreement.
+TEST(pvp_the_same_inputs_give_the_same_bullet_ids) {
+  Sim first;
+  Sim second;
+  PvPGameState a{};
+  PvPGameState b{};
+  startOffsetDuel(first, a);
+  startOffsetDuel(second, b);
+
+  for (int tick = 0; tick < 90; ++tick) {
+    stepPlayerOne(first, a, Button::SHOOT);
+    stepPlayerOne(second, b, Button::SHOOT);
+    CHECK(bulletIds(a) == bulletIds(b));
+  }
+}
+
+/// `start()` resets the counter: a restarted sim hands out the same ids as a
+/// fresh one.
+TEST(pvp_start_resets_the_bullet_ids) {
+  Sim restarted;
+  PvPGameState used{};
+  startOffsetDuel(restarted, used);
+  for (int tick = 0; tick < 60; ++tick)
+    stepPlayerOne(restarted, used, Button::SHOOT);
+
+  Sim fresh;
+  PvPGameState a{};
+  PvPGameState b{};
+  startOffsetDuel(restarted, a);
+  startOffsetDuel(fresh, b);
+
+  stepPlayerOne(restarted, a, Button::SHOOT);
+  stepPlayerOne(fresh, b, Button::SHOOT);
+  REQUIRE(a.bullets.size() == 1u);
+  REQUIRE(b.bullets.size() == 1u);
+  CHECK_EQ(a.bullets[0].id, b.bullets[0].id);
 }
 
 } // namespace

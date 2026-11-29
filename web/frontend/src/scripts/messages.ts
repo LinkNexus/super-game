@@ -102,10 +102,9 @@ export interface PlayerState {
 }
 
 export interface BulletState {
+  id: number;
   position: Vec3;
   type: BulletType;
-  /// Whether this pool slot is in flight.
-  active: boolean;
 }
 
 export interface BossState {

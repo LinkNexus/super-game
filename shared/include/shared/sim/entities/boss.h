@@ -1,7 +1,7 @@
 #pragma once
 
 #include "shared/sim/constants.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
 #include "shared/sim/types.h"
 #include <array>
 #include <cstdint>
@@ -41,7 +41,6 @@ struct BossSimState {
   BulletCount phase2_bullets_shot;
 
   BulletCount spread_shot_bullets_count;
-  BulletCount successive_shots_bullets_count;
 
   LinearEntrance entrance;
 
@@ -53,7 +52,7 @@ struct BossSimState {
   static constexpr auto BULLETS_SPEED = BulletSimState::SPEED * 1.5f;
 
   static constexpr BulletCount MAX_SPREAD_SHOT_BULLETS = 16;
-  static constexpr BulletCount MAX_SUCCESSIVE_SHOTS_BULLETS = 12;
+  static constexpr BulletCount SUCCESSIVE_SHOTS_BULLETS = 12;
 
   static constexpr auto PHASE2_SHOOTING_COOLDOWN = 0.3f;
 
@@ -66,25 +65,25 @@ struct BossSimState {
       1.5f, 0.8f, 0.5f
   };
 
-  /// Maps active player count to how many bullets a SPREAD_SHOT fires.
-  /// Falls back to MAX_SPREAD_SHOT_BULLETS for any count not listed here.
-  static constexpr std::array<std::pair<PlayerCount, BulletCount>, MAX_PLAYERS_COOP>
-      SPREAD_SHOT_BULLETS_COUNT_PER_PLAYERS_COUNT = {{
-          {MAX_PLAYERS_COOP, MAX_SPREAD_SHOT_BULLETS},
-          {MAX_PLAYERS_COOP - 1, MAX_SPREAD_SHOT_BULLETS - 2},
-          {MAX_PLAYERS_COOP - 2, MAX_SPREAD_SHOT_BULLETS - 4},
-          {MAX_PLAYERS_COOP - 3, MAX_SPREAD_SHOT_BULLETS - 6},
-      }};
+  /// /// Maps active player count to how many bullets a SPREAD_SHOT fires.
+  /// /// Falls back to MAX_SPREAD_SHOT_BULLETS for any count not listed here.
+  /// static constexpr std::array<std::pair<PlayerCount, BulletCount>, MAX_PLAYERS_COOP>
+  ///     SPREAD_SHOT_BULLETS_COUNT_PER_PLAYERS_COUNT = {{
+  ///         {MAX_PLAYERS_COOP, MAX_SPREAD_SHOT_BULLETS},
+  ///         {MAX_PLAYERS_COOP - 1, MAX_SPREAD_SHOT_BULLETS - 2},
+  ///         {MAX_PLAYERS_COOP - 2, MAX_SPREAD_SHOT_BULLETS - 4},
+  ///         {MAX_PLAYERS_COOP - 3, MAX_SPREAD_SHOT_BULLETS - 6},
+  // }};
   /// Maps active player count to how many bullets a SUCCESSIVE_SHOTS burst
   /// fires. Falls back to MAX_SUCCESSIVE_SHOTS_BULLETS otherwise.
-  static constexpr std::array<std::pair<PlayerCount, BulletCount>, MAX_PLAYERS_COOP>
-      SUCCESSIVE_SHOTS_BULLETS_COUNT_PER_PLAYERS_COUNT = {{
-          {MAX_PLAYERS_COOP, MAX_SUCCESSIVE_SHOTS_BULLETS},
-          {MAX_PLAYERS_COOP - 1, MAX_SUCCESSIVE_SHOTS_BULLETS - 2},
-          {MAX_PLAYERS_COOP - 2, MAX_SUCCESSIVE_SHOTS_BULLETS - 4},
-          {MAX_PLAYERS_COOP - 3, MAX_SUCCESSIVE_SHOTS_BULLETS - 6},
-      }};
-
+  // static constexpr std::array<std::pair<PlayerCount, BulletCount>, MAX_PLAYERS_COOP>
+  //     SUCCESSIVE_SHOTS_BULLETS_COUNT_PER_PLAYERS_COUNT = {{
+  //         {MAX_PLAYERS_COOP, MAX_SUCCESSIVE_SHOTS_BULLETS},
+  //         {MAX_PLAYERS_COOP - 1, MAX_SUCCESSIVE_SHOTS_BULLETS - 2},
+  //         {MAX_PLAYERS_COOP - 2, MAX_SUCCESSIVE_SHOTS_BULLETS - 4},
+  //         {MAX_PLAYERS_COOP - 3, MAX_SUCCESSIVE_SHOTS_BULLETS - 6},
+  //     }};
+  //
   /// Fires the current `shooting_pattern` into @p bullets once
   /// `pattern_switching_cooldown` has elapsed, then switches to the other
   /// pattern (SPREAD_SHOT) or continues the burst (SUCCESSIVE_SHOTS).
@@ -92,7 +91,7 @@ struct BossSimState {
       BossSimState::BulletsSpreadFn spreadFn,
       float dt,
       const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
-      std::array<BulletSimState, MAX_BULLETS> &bullets
+      BulletsPool &bulletsPool
   );
 
   /// Resets the boss for a new fight, scaling health and bullet counts by
@@ -106,7 +105,7 @@ struct BossSimState {
       const mathlib::Vec3f &newPosition,
       const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
       float dt,
-      std::array<BulletSimState, MAX_BULLETS> &bullets
+      BulletsPool &bulletsPool
   );
 
   [[nodiscard]]

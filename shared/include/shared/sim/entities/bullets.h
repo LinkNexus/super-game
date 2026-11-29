@@ -2,15 +2,15 @@
 
 #include "shared/sim/constants.h"
 #include "shared/sim/types.h"
-#include <limits>
 #include <mathlib.hpp>
 
 namespace shared::sim {
 struct BulletSimState {
+  BulletId id{};
   mathlib::Vec3f position{};
   mathlib::Vec3f velocity{};
   BulletType type{};
-  PlayerId owner_id = std::numeric_limits<PlayerId>::max();
+  std::optional<PlayerId> owner_id;
   bool active = false;
 
   static constexpr float SPEED = 600.0f;
@@ -22,5 +22,21 @@ struct BulletSimState {
   mathlib::Cuboidf getHitBox() const;
 };
 
-using BulletsPool = std::array<BulletSimState, MAX_BULLETS>;
+struct BulletsPool {
+  std::array<BulletSimState, MAX_BULLETS> bullets{};
+  BulletId currentId{1};
+
+  void init();
+
+  void step(const mathlib::Cuboidf &bulletsBounds, float dt);
+
+  void spawn(
+      const mathlib::Vec3f &from,
+      const mathlib::Vec3f &velocity,
+      BulletType type,
+      std::optional<PlayerId> owner = std::nullopt,
+      std::optional<std::size_t> slot = std::nullopt
+  );
+};
+
 } // namespace shared::sim
