@@ -4,7 +4,7 @@
 
 namespace shared::sim {
 
-constexpr static inline auto scaled(int solo, int perExtraNum, float perExtraDen, PlayerCount n) {
+constexpr static inline auto scaled(int solo, int perExtraNum, int perExtraDen, PlayerCount n) {
   return static_cast<int>(solo + (perExtraNum * (n - 1) + perExtraDen / 2) / perExtraDen);
 }
 
