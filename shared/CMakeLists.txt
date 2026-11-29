@@ -1,5 +1,5 @@
 add_library(supergame-shared STATIC
-    src/sim/bullet.cpp
+    src/sim/bullets.cpp
     src/sim/enemies.cpp
     src/sim/player.cpp
     src/sim/boss.cpp

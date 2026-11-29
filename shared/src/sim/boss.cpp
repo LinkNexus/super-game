@@ -1,31 +1,16 @@
 #include "shared/sim/entities/boss.h"
 #include "shared/sim/constants.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
+#include "shared/sim/helpers.h"
 #include "shared/sim/types.h"
 #include <mathlib.hpp>
 
-void shared::sim::BossSimState::init(LinearEntrance entrance, PlayerCount playersCount) {
-  if (auto res = std::find_if(
-          SPREAD_SHOT_BULLETS_COUNT_PER_PLAYERS_COUNT.begin(),
-          SPREAD_SHOT_BULLETS_COUNT_PER_PLAYERS_COUNT.end(),
-          [playersCount](const auto &p) { return p.first == playersCount; }
-      );
-      res != SPREAD_SHOT_BULLETS_COUNT_PER_PLAYERS_COUNT.end()) {
-    spread_shot_bullets_count = res->second;
-  } else {
-    spread_shot_bullets_count = MAX_SPREAD_SHOT_BULLETS;
-  }
+using namespace shared::sim;
 
-  if (auto res = std::find_if(
-          SUCCESSIVE_SHOTS_BULLETS_COUNT_PER_PLAYERS_COUNT.begin(),
-          SUCCESSIVE_SHOTS_BULLETS_COUNT_PER_PLAYERS_COUNT.end(),
-          [playersCount](const auto &p) { return p.first == playersCount; }
-      );
-      res != SUCCESSIVE_SHOTS_BULLETS_COUNT_PER_PLAYERS_COUNT.end()) {
-    successive_shots_bullets_count = res->second;
-  } else {
-    successive_shots_bullets_count = MAX_SUCCESSIVE_SHOTS_BULLETS;
-  }
+static_assert(scaled(10, 2, 1, MAX_PLAYERS_COOP) <= BossSimState::MAX_SPREAD_SHOT_BULLETS);
+
+void shared::sim::BossSimState::init(LinearEntrance entrance, PlayerCount playersCount) {
+  spread_shot_bullets_count = scaled(10, 2, 1, playersCount);
 
   this->entrance = entrance;
   position = this->entrance.trajectory.start;
@@ -43,7 +28,7 @@ void shared::sim::BossSimState::spawnBullets(
     BossSimState::BulletsSpreadFn spreadFn,
     float dt,
     const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
-    std::array<BulletSimState, MAX_BULLETS> &bullets
+    BulletsPool &bulletsPool
 ) {
   mathlib::Vec3f bulletSpawnPosition =
       position + -mathlib::Vec3f::unitZ().scaleBy(BossSimState::SIZE / 2);
@@ -58,16 +43,14 @@ void shared::sim::BossSimState::spawnBullets(
 
     std::size_t next = 0;
     for (const auto &dir : out) {
-      while (next < bullets.size() && bullets[next].active)
+      while (next < bulletsPool.bullets.size() && bulletsPool.bullets[next].active)
         ++next;
-      if (next == bullets.size())
+      if (next == bulletsPool.bullets.size())
         break;
 
-      auto &bullet = bullets[next++];
-      bullet.active = true;
-      bullet.position = bulletSpawnPosition;
-      bullet.velocity = dir * BULLETS_SPEED;
-      bullet.type = BulletType::ENEMY;
+      bulletsPool.spawn(
+          bulletSpawnPosition, dir.scaledBy(BULLETS_SPEED), BulletType::ENEMY, std::nullopt, next++
+      );
     }
 
     shooting_pattern = BossPattern::SUCCESSIVE_SHOTS;
@@ -82,21 +65,18 @@ void shared::sim::BossSimState::spawnBullets(
       for (const auto &p : playersPositions) {
         if (!p)
           continue;
-        for (auto &b : bullets) {
-          if (b.active)
-            continue;
 
-          b.active = true;
-          b.position = bulletSpawnPosition;
-          b.velocity = (*p - position).normalized() * BULLETS_SPEED;
-          break;
-        }
+        bulletsPool.spawn(
+            bulletSpawnPosition,
+            (p.value() - position).normalized().scaledBy(BULLETS_SPEED),
+            BulletType::ENEMY
+        );
       }
 
       phase2_bullets_shot++;
       phase2_shooting_cooldown = PHASE2_SHOOTING_COOLDOWN;
 
-      if (phase2_bullets_shot == MAX_SUCCESSIVE_SHOTS_BULLETS) {
+      if (phase2_bullets_shot == SUCCESSIVE_SHOTS_BULLETS) {
         shooting_pattern = BossPattern::SPREAD_SHOT;
         phase2_bullets_shot = 0;
         pattern_switching_cooldown = PATTERN_SWITCHING_COOLDOWNS_PER_PHASE[current_phase - 1];
@@ -113,7 +93,7 @@ void shared::sim::BossSimState::step(
     const mathlib::Vec3f &newPosition,
     const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
     float dt,
-    std::array<BulletSimState, MAX_BULLETS> &bullets
+    BulletsPool &bulletsPool
 ) {
   position = newPosition;
 
@@ -125,7 +105,7 @@ void shared::sim::BossSimState::step(
   if (pattern_switching_cooldown > 0) {
     pattern_switching_cooldown -= dt;
   } else
-    spawnBullets(spreadFn, dt, playersPositions, bullets);
+    spawnBullets(spreadFn, dt, playersPositions, bulletsPool);
 }
 
 void shared::sim::BossSimState::stepEntrance(float dt) {

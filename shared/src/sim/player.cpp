@@ -1,6 +1,5 @@
 #include "shared/sim/entities/player.h"
-#include "shared/sim/constants.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
 #include "shared/sim/types.h"
 #include <mathlib.hpp>
 
@@ -16,24 +15,16 @@ void shared::sim::PlayerSimState::init(
   this->id = id;
 }
 
-void shared::sim::PlayerSimState::spawnBullet(
-    std::array<BulletSimState, MAX_BULLETS> &bullets
-) const {
-  for (auto &bullet : bullets) {
-    if (!bullet.active) {
-      bullet.active = true;
+void shared::sim::PlayerSimState::spawnBullet(BulletsPool &bulletsPool) const {
+  const auto forward =
+      mathlib::Vec3f::unitZ().rotatedAroundAxis(-mathlib::Vec3f::unitY(), orientation);
 
-      const auto forward =
-          mathlib::Vec3f::unitZ().rotatedAroundAxis(-mathlib::Vec3f::unitY(), orientation);
-
-      bullet.position = position + forward.scaledBy(PlayerSimState::SIZE / 2);
-      bullet.velocity = (forward * BulletSimState::SPEED);
-
-      bullet.owner_id = id;
-      bullet.type = BulletType::PLAYER;
-      return;
-    }
-  }
+  bulletsPool.spawn(
+      position + forward.scaledBy(PlayerSimState::SIZE / 2),
+      forward * BulletSimState::SPEED,
+      BulletType::PLAYER,
+      id
+  );
 }
 
 void shared::sim::PlayerSimState::stepEntrance(float dt) {
@@ -48,7 +39,7 @@ void shared::sim::PlayerSimState::step(
     const mathlib::Vec3f &direction,
     const mathlib::Cuboidf &bounds,
     float dt,
-    std::array<BulletSimState, MAX_BULLETS> &bullets,
+    BulletsPool &bulletsPool,
     bool isShooting,
     bool canShoot
 ) {
@@ -62,7 +53,7 @@ void shared::sim::PlayerSimState::step(
     fire_cooldown -= dt;
 
   if (canShoot && isShooting && fire_cooldown <= 0.0f) {
-    spawnBullet(bullets);
+    spawnBullet(bulletsPool);
     fire_cooldown = FIRE_COOLDOWN;
   }
 }

@@ -112,8 +112,8 @@ shared::sim::GameState OnlineSession::interpolateState() const {
   );
 
   auto findIt = [](auto &container, auto id) {
-    auto it = std::find_if(container.begin(), container.end(), [&id](const auto &p) {
-      return p && p->id == id;
+    auto it = std::find_if(container.begin(), container.end(), [&id](const auto &e) {
+      return e && e->id == id;
     });
 
     return std::pair{it != container.end(), it};
@@ -180,13 +180,22 @@ shared::sim::GameState OnlineSession::interpolateState() const {
                         const shared::sim::CommonGameState &targetS,
                         shared::sim::CommonGameState &interS,
                         float alpha) {
-    for (std::size_t idx = 0; idx < interS.bullets.size(); ++idx) {
-      auto &targetBullet = targetS.bullets[idx];
-      auto &previousBullet = prevS.bullets[idx];
+    const auto findIt = [](auto &container, auto id) {
+      auto it = std::find_if(container.begin(), container.end(), [&id](const auto &p) {
+        return p.id == id;
+      });
 
-      if (targetBullet.active && previousBullet.active)
-        interS.bullets[idx].position =
-            previousBullet.position.lerpedWith(targetBullet.position, alpha);
+      return std::pair{it != container.end(), it};
+    };
+
+    for (const auto &targetB : targetS.bullets) {
+      auto [res, prevBIt] = findIt(prevS.bullets, targetB.id);
+
+      if (!res)
+        continue;
+
+      auto [_, interBIt] = findIt(interS.bullets, targetB.id);
+      interBIt->position = prevBIt->position.lerpedWith(targetB.position, alpha);
     }
   };
 

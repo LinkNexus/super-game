@@ -1,6 +1,6 @@
 #include "shared/rnd_generator.h"
 #include "shared/sim/constants.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
 #include "shared/sim/entities/player.h"
 #include "shared/sim/messages.h"
 #include "shared/sim/modes.h"

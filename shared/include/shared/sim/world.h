@@ -2,7 +2,7 @@
 
 #include "shared/sim/constants.h"
 #include "shared/sim/entities/boss.h"
-#include "shared/sim/entities/bullet.h"
+#include "shared/sim/entities/bullets.h"
 #include "shared/sim/entities/enemies.h"
 #include "shared/sim/entities/player.h"
 #include "shared/sim/types.h"
@@ -11,6 +11,27 @@
 #include <span>
 
 namespace shared::sim {
+// Both worlds have the player's z-axis locked to the same value, so...
+constexpr auto PLAYER_Z_OFFSET = 60.0f;
+
+// Simply because it is the same for both worlds
+static inline auto playerEntranceImpl(
+    const mathlib::Cuboidf &field, const mathlib::Vec2f &xYRatios, float orientation
+) {
+  constexpr auto PLAYER_INITIAL_Z_OFFSET = 100.0f;
+
+  const auto fieldDepth = field.max.z - field.min.z;
+  const auto playerFieldPerspective =
+      mathlib::OrientedCuboidf(field).rotateAroundCenter(-mathlib::Vec3f::unitY(), orientation);
+
+  const auto end =
+      playerFieldPerspective.pointAt({xYRatios.x, xYRatios.y, PLAYER_Z_OFFSET / fieldDepth});
+  const auto start = end - mathlib::Vec3f{0.0f, 0.0f, PLAYER_INITIAL_Z_OFFSET}.rotatedAroundAxis(
+                               -mathlib::Vec3f::unitY(), orientation
+                           );
+
+  return LinearEntrance{.trajectory = mathlib::LineSegment3f(start, end), .speed = 50.0f};
+}
 
 template <class W>
 concept PlayerConstraints = requires(Button b, float orientation) {
@@ -26,8 +47,10 @@ concept EnemyConstraints = requires(
     EnemyCount activeRows,
     EnemyCount enemyRow,
     EnemyCount enemyCol,
+    EnemyCount enemyCount,
     float dt
 ) {
+  { W::activeRows(enemyCount) } -> std::same_as<EnemyCount>;
   { W::formationEntrance(activeRows) } -> std::same_as<LinearEntrance>;
   { W::formationSlot(enemyRow, enemyCol) } -> std::same_as<mathlib::Vec3f>;
   { W::moveFormation(motion, extends, dt) } -> std::same_as<mathlib::Vec3f>;
@@ -78,17 +101,7 @@ struct FlatWorld {
       mathlib::Cuboidf::fromCenterAndSize(mathlib::Vec3f::zero(), FIELD_WIDTH, 0, FIELD_DEPTH);
 
   static constexpr LinearEntrance playerEntrance(float orientation) {
-    const auto playerZOffset = 60.0f;
-    const auto playerFieldPerspective =
-        mathlib::OrientedCuboidf(FIELD_BOUNDS)
-            .rotateAroundCenter(-mathlib::Vec3f::unitY(), orientation);
-
-    const auto end = playerFieldPerspective.pointAt({0.5f, 0.0f, playerZOffset / FIELD_DEPTH});
-    const auto start =
-        end -
-        mathlib::Vec3f{0.0f, 0.0f, 100.0f}.rotatedAroundAxis(-mathlib::Vec3f::unitY(), orientation);
-
-    return {.trajectory = mathlib::LineSegment3f(start, end), .speed = 50.0f};
+    return playerEntranceImpl(FIELD_BOUNDS, {0.5f, 0.0f}, orientation);
   }
 
   // The boss entrance starts from 30 units above the screen and ends at 81
@@ -194,6 +207,43 @@ struct FlatWorld {
     return overflow
                ? overflow.value()
                : position + mathlib::Vec3f{motion.direction * BossMotion::CYCLE_SPEED * dt, 0, 0};
+  }
+
+  static constexpr EnemyCount activeRows(EnemyCount count) {
+    return (count + ENEMY_COLS / 2) / ENEMY_COLS;
+  }
+};
+
+struct RailWorld {
+  static constexpr auto FIELD_WIDTH = 1000.0f;
+  static constexpr auto FIELD_HEIGHT = 600.0f;
+  static constexpr auto FIELD_DEPTH = 2000.0f;
+
+  static constexpr mathlib::Cuboidf FIELD_BOUNDS = mathlib::Cuboidf::fromCenterAndSize(
+      mathlib::Vec3f::zero(), FIELD_WIDTH, FIELD_HEIGHT, FIELD_DEPTH
+  );
+
+  static constexpr auto BULLET_BOUNDS = FIELD_BOUNDS.resizedBy(-BulletSimState::SIZE);
+
+  static constexpr auto ENEMIES_BOUNDS = FIELD_BOUNDS.resizedBy(-EnemySimState::SIZE);
+
+  static constexpr auto BOSS_BOUNDS = FIELD_BOUNDS.resizedBy(-BossSimState::SIZE);
+
+  static constexpr mathlib::Cuboidf playerBounds(float orientation) {
+    return FIELD_BOUNDS.flattenedToXY(playerEntrance(orientation).trajectory.end.z)
+        .resizedBy({-PlayerSimState::SIZE.x, -PlayerSimState::SIZE.y, 0});
+  }
+
+  static constexpr LinearEntrance playerEntrance(float orientation) {
+    return playerEntranceImpl(FIELD_BOUNDS, {0.5f, 0.5f}, orientation);
+  }
+
+  static mathlib::Vec3f moveDirection(Button b) {
+    return mathlib::Vec3f{
+        axis(b, Button::RIGHT, Button::LEFT), axis(b, Button::DOWN, Button::UP), 0
+    }
+        .normalized();
+    ;
   }
 };
 

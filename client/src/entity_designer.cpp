@@ -376,9 +376,6 @@ void EntityDesigner::drawParticles(const std::array<Particle, MAX_PARTICLES> &pa
 }
 
 void EntityDesigner::drawBullet(const shared::sim::BulletState &state) const {
-  if (!state.active)
-    return;
-
   auto screenPosition = toScreen(state.position);
   constexpr auto bulletSize = toScreenSize(shared::sim::BulletSimState::SIZE);
 

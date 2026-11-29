@@ -298,18 +298,15 @@ export class OnlineSession extends GameSession {
     ): S["bullets"] => {
       const interBullets: S["bullets"] = [];
 
-      for (let i = 0; i < target.bullets.length; ++i) {
-        const targetB = target.bullets[i]!;
+      for (const targetB of target.bullets) {
         const interB = {
           ...targetB,
           position: { ...targetB.position },
         };
 
-        if (i < prev.bullets.length) {
-          const prevBullet = prev.bullets[i]!;
-          if (prevBullet.active && targetB.active)
-            interB.position = lerpVec(prevBullet.position, targetB.position);
-        }
+        const prevBullet = prev.bullets.find((b) => b.id === targetB.id);
+        if (prevBullet)
+          interB.position = lerpVec(prevBullet.position, targetB.position);
 
         interBullets.push(interB);
       }
