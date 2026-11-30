@@ -1,5 +1,6 @@
 /// Tests for `Flat`'s geometry on its own, without a sim (L85: the field is
-/// centred on the origin, and everything placed in it follows).
+/// centred on the origin, and everything placed in it follows), and its
+/// formation motion.
 
 #include <testing/testing.hpp>
 
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <mathlib.hpp>
 #include <numbers>
 
 using namespace shared::sim;
@@ -107,6 +109,49 @@ TEST(flat_boss_spread_outer_shots_reach_the_bottom_corners) {
 
   CHECK_NEAR(std::min(first, last), field.min.x, TOLERANCE);
   CHECK_NEAR(std::max(first, last), field.max.x, TOLERANCE);
+}
+
+// --- Formation motion ---------------------------------------------------------
+// Flat's rule since Phase 4: sweep sideways, and step one row toward the
+// player only on hitting a side wall. (Rail approaches steadily instead; L45.)
+
+constexpr float DT = 1.0f / 60.0f;
+constexpr float EXTENTS_HALF_WIDTH = 150.0f;
+
+/// Alive extents (through the outer enemies' centres) centred at x = @p x.
+mathlib::Cuboidf extentsAtX(float x) {
+  return mathlib::Cuboidf::fromCenterAndSize({x, 0.0f, 0.0f}, {2.0f * EXTENTS_HALF_WIDTH, 0.0f, 60.0f});
+}
+
+TEST(flat_formation_sweeps_without_descending_between_walls) {
+  FlatWorld::FormationMotion motion{};
+  const auto direction = static_cast<float>(motion.direction);
+
+  const auto d = FlatWorld::moveFormation(motion, extentsAtX(0.0f), DT);
+
+  CHECK_NEAR(d.x, direction * FlatWorld::FormationMotion::CYCLE_SPEED * DT, TOLERANCE);
+  CHECK_EQ(d.y, 0.0f);
+  CHECK_EQ(d.z, 0.0f);
+}
+
+/// Past a side wall: the sweep turns back inside and the formation steps one
+/// whole DESCENT_SPEED toward the player, in that single tick.
+TEST(flat_formation_steps_down_once_at_a_side_wall) {
+  const auto bounds = FlatWorld::ENEMIES_BOUNDS;
+
+  for (const EnemyDirection heading : {EnemyDirection{1}, EnemyDirection{-1}}) {
+    const auto edge = heading > 0 ? bounds.max.x : bounds.min.x;
+    const auto box = extentsAtX(edge + heading * (5.0f - EXTENTS_HALF_WIDTH));
+
+    FlatWorld::FormationMotion motion{};
+    motion.direction = heading;
+    const auto d = FlatWorld::moveFormation(motion, box, DT);
+
+    CHECK_EQ(static_cast<int>(motion.direction), -heading);
+    CHECK(box.min.x + d.x >= bounds.min.x - TOLERANCE);
+    CHECK(box.max.x + d.x <= bounds.max.x + TOLERANCE);
+    CHECK_NEAR(d.z, -FlatWorld::FormationMotion::DESCENT_SPEED, TOLERANCE);
+  }
 }
 
 } // namespace

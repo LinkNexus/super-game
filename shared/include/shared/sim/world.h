@@ -1,6 +1,5 @@
 #pragma once
 
-#include "shared/sim/constants.h"
 #include "shared/sim/entities/boss.h"
 #include "shared/sim/entities/bullets.h"
 #include "shared/sim/entities/enemies.h"
@@ -31,6 +30,29 @@ static inline auto playerEntranceImpl(
                            );
 
   return LinearEntrance{.trajectory = mathlib::LineSegment3f(start, end), .speed = 50.0f};
+}
+
+// It is basically the same for both worlds, so a common function is used here. Will change this if
+// logic for one/both changes in the future
+static inline constexpr auto formationEntranceImpl(
+    const mathlib::Cuboidf &field,
+    const FormationShape &formation,
+    EnemyCount activeEnemies,
+    bool yComp
+) {
+  const auto depth = -formation.slot(activeEnemies - 1).z;
+  const auto middle = formation.activeCentre(activeEnemies);
+
+  const auto start = mathlib::Vec3f(
+      field.center().x - middle.x,
+      yComp ? field.center().y - middle.y : 0,
+      field.max.z + 30.0f + depth
+  );
+
+  return LinearEntrance{
+      .trajectory = mathlib::LineSegment3f::fromStartAndDirection(start, {0, 0, -(depth + 80.0f)}),
+      .speed = 70.0f
+  };
 }
 
 template <class W>
@@ -113,21 +135,7 @@ struct FlatWorld {
   };
 
   static constexpr LinearEntrance formationEntrance(EnemyCount activeEnemies) {
-    const auto depth = -FORMATION.slot(activeEnemies - 1).z;
-    const auto middle = FORMATION.activeCentre(activeEnemies);
-
-    // The formation starts in such a way that the bottom of it is at 30 units
-    // above the top of the screen, regardless of the amounts of initial rows.
-    // It also starts at the center horizontally.
-    const mathlib::Vec3f start = {
-        FIELD_BOUNDS.center().x - middle.x, 0, FIELD_BOUNDS.max.z + 30.0f + depth
-    };
-
-    return {
-        .trajectory =
-            mathlib::LineSegment3f::fromStartAndDirection(start, {0, 0, -(depth + 80.0f)}),
-        .speed = 70.0f
-    };
+    return formationEntranceImpl(FIELD_BOUNDS, FORMATION, activeEnemies, false);
   }
 
   // In the flat world, the player can only move in a one dimensional-fashion
@@ -159,16 +167,16 @@ struct FlatWorld {
   }
 
   static mathlib::Vec3f
-  moveFormation(FormationMotion &motion, const mathlib::Cuboidf &extends, float dt) {
+  moveFormation(FormationMotion &motion, const mathlib::Cuboidf &extents, float dt) {
     std::optional<mathlib::Vec3f> overflow = std::nullopt;
 
-    if (!mathlib::contains(ENEMIES_BOUNDS, extends)) {
+    if (!mathlib::contains(ENEMIES_BOUNDS, extents)) {
       motion.direction *= -1;
-      overflow = mathlib::correction(ENEMIES_BOUNDS, extends);
+      overflow = mathlib::correction(ENEMIES_BOUNDS, extents);
     }
 
-    return overflow ? overflow.value() + mathlib::Vec3f{0, 0, -FormationMotion::DESCENT_SPEED}
-                    : mathlib::Vec3f{motion.direction * FormationMotion::CYCLE_SPEED * dt, 0, 0};
+    return overflow ? overflow.value() + mathlib::Vec3f(0, 0, -FormationMotion::DESCENT_SPEED)
+                    : mathlib::Vec3f(motion.direction * FormationMotion::CYCLE_SPEED * dt, 0, 0);
   }
 
   static void bossBulletsSpreadDirections(mathlib::Vec3f from, std::span<mathlib::Vec3f> out) {
@@ -207,7 +215,21 @@ struct FlatWorld {
 };
 
 struct RailWorld {
+  struct FormationMotion {
+    EnemyDirection direction{1};
+
+    static constexpr auto CYCLE_SPEED = 200.0f;
+    static constexpr auto APPROACH_SPEED = 30.0f;
+  };
+
+  static constexpr FormationShape FORMATION{
+      .counts = {10, 4, 2},
+      .pitch = EnemiesPoolSimState::PITCH,
+      .stagger = {EnemiesPoolSimState::PITCH.x / 2, -EnemiesPoolSimState::PITCH.y / 2, 0.0f}
+  };
+
   static constexpr auto FIELD_WIDTH = 1000.0f;
+
   static constexpr auto FIELD_HEIGHT = 600.0f;
   static constexpr auto FIELD_DEPTH = 2000.0f;
 
@@ -230,12 +252,33 @@ struct RailWorld {
     return playerEntranceImpl(FIELD_BOUNDS, {0.5f, 0.5f}, orientation);
   }
 
+  static constexpr LinearEntrance formationEntrance(EnemyCount activeEnemies) {
+    return formationEntranceImpl(FIELD_BOUNDS, FORMATION, activeEnemies, true);
+  }
+
   static mathlib::Vec3f moveDirection(Button b) {
     return mathlib::Vec3f{
         axis(b, Button::RIGHT, Button::LEFT), axis(b, Button::DOWN, Button::UP), 0
     }
         .normalized();
     ;
+  }
+
+  static mathlib::Vec3f
+  moveFormation(FormationMotion &motion, const mathlib::Cuboidf &extents, float dt) {
+    std::optional<mathlib::Vec3f> overflow = std::nullopt;
+
+    if (!mathlib::contains(ENEMIES_BOUNDS, extents)) {
+      motion.direction *= -1;
+      overflow = mathlib::correction(ENEMIES_BOUNDS, extents);
+    }
+
+    return overflow ? overflow.value() + mathlib::Vec3f(0, 0, -FormationMotion::APPROACH_SPEED * dt)
+                    : mathlib::Vec3f(
+                          motion.direction * FormationMotion::CYCLE_SPEED * dt,
+                          0,
+                          -FormationMotion::APPROACH_SPEED * dt
+                      );
   }
 };
 
