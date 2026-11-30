@@ -12,19 +12,17 @@ entries appear here as one-line stubs so the numbering stays readable.
 
 ---
 
-## Where things stand — 2026-11-29 (run on branch `l86`)
+## Where things stand — 2026-11-30 (run on branch `l45`)
 
-**Last run: L86 (bullet ids, only active bullets on the wire), L87 (difficulty formulas) and
-L44 (Rail steering). Done; PR open.** All four suites pass, and matches were played. Also
-fixed: `PvPGameSim::start` ran off `teams_` when a sim was started twice. Full record in
-the [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline).
-Small cleanup left from L87: delete the commented-out tables in `boss.h`, make `scaled`'s
-`perExtraDen` an `int`.
+**Last run: L88 — the formation's shape as data (Flat only). Done; PR open.** All four suites
+pass, and matches were played with 1 and 4 players: the grid looks and moves as before. Also
+this run: the test harness moved to its own repo, `vendor/testing-cpp` (`LinkNexus/testing-cpp`).
+Full record in the [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline).
 
-**Next run: L45 (the rail: Rail's formation in layers along `z`).** It starts with the
-`MAX_ENEMIES` capacity (the pool and the wire's enemy array still use `MAX_ENEMY_ROWS *
-ENEMY_COLS`) and Rail's `activeRows`, then decides the bullet pool size for the deep corridor.
-PvP gameplay with L84 comes later; L33's open question stays a small decision for any run.
+**Next run: L45 (Rail's formation: `{10, 4, 2}` with a stagger, entrance from far `z`, a steady
+approach plus the sweep).** Everything it needs from the shape is in place: `FormationShape`,
+`roundedToLines`, `activeCentre`, `ahead`. PvP gameplay with L84 comes later; L33's open
+question stays a small decision for any run.
 
 **Decided (2026-11-10), still standing:** the game and its C++ come first, Phase 7 (the
 leaderboard) waits until after Phase 6, and `client/` stays and is ported through sim changes.
@@ -375,7 +373,8 @@ All tasks below are Levy's.
 | L86 | ✅ Bullet ids; only active bullets on the wire | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L87 | ✅ Difficulty from formulas, not tables | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L44 | ✅ Player steering: 2-DOF movement plane | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
-| L45 | **World/enemy Z-advance ("the rail")** | **Shape decided (2026-11-22, Phase 6 above):** a wall facing the player (columns along `x`, rows along `y`), in **layers along `z`**, e.g. 10 × 4 × 2. **Left from L43:** the 2026-11-22 `FormationShape`/`MAX_ENEMIES` change (today `formationSlot` is a `FlatWorld` function and the pool is `ENEMY_COLS * MAX_ENEMY_ROWS`). **Left to design:** Rail's `activeRows(count)` (L87 gives the count: fit it to height rows within the layers); stagger the back layers by half a column/row so they show through the gaps; rows of the back layers start shooting once the one ahead dies (falls out of the shared `z` rule); `reachedPlayer` uses the nearest alive layer (`aliveExtents().min.z`). *Original entry:* Reinterpret the existing enemy row/column formation (`enemy_sim.h`) as an (X,Y) formation plane spawned at a far Z that shrinks toward the player over time, replacing the current "step down the 2D grid" logic — keeps the existing grid/wave structure, just adds depth instead of a full rewrite. |
+| L88 | ✅ The formation's shape as data (Flat only) | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
+| L45 | **World/enemy Z-advance ("the rail")** | **Shape decided (2026-11-22), details decided (2026-11-29); next (L88 done).** Rail's `FORMATION` = `{10, 4, 2}`: a wall facing the player (columns along `x`, rows along `y`) in 2 layers along `z`, with a `pitch.y` and a `stagger` of half a pitch in `x` and `y` on the back layer so it shows through the gaps. `EnemyConstraints<RailWorld>` holds. **Entrance:** from far `z`. **Movement:** a steady approach along `−z` (first guess ~30 units/s, about a minute down the corridor) plus Flat's side-to-side sweep, but no step-down; tunable until L48. **Fill order:** L88's one rule (first `count` indices) fills the back layer first; with 30 enemies that layer is the only one, and 47 is a full layer plus one row. Kept for one rule over a per-world order. Back-layer rows start shooting once the one ahead dies (L88's `ahead`). `reachedPlayer` uses the nearest alive layer (`aliveExtents().min.z`). **Not here:** the bullet pool size (decide at L47, when a Rail sim first runs). **Tests:** like `test_rail_world.cpp`, without a sim. *Original entry:* Reinterpret the existing enemy row/column formation (`enemy_sim.h`) as an (X,Y) formation plane spawned at a far Z that shrinks toward the player over time, replacing the current "step down the 2D grid" logic — keeps the existing grid/wave structure, just adds depth instead of a full rewrite. |
 | L46 | **3D collision (AABB → 3D bounding box)** | **Mostly done by L43:** every hitbox is a `mathlib::Cuboidf` and the sim's one test is `mathlib::intersects`. **Hitbox size decided (2026-11-26):** the player keeps `HITBOX_SCALE = 0.92` on the full 40 (36.8 wide), up from the old 18.4 (Levy). **Left:** check the `y` extents once Rail gives entities height (bullets 4 × 4 × 12), and the capsule fallback if Rail speeds ever tunnel. *Original entry:* Generalize the hitbox constants (currently a single `SIZE` per entity, e.g. `PlayerSimState::SIZE`) to width/height/depth, and extend the AABB collision check used throughout `GameSim` to 3 axes. |
 | L47 | **Boss spread-shot fan in 3D** | The existing angle-fan bullet pattern (L21) generalizes from a 2D arc to a 3D cone using the new `Vec3D` rotation math from L42. |
 | L48 | **Third-person 3D camera + rendering (web)** | Web-side, not `client/` (see the Platform note above): a trailing third-person camera and billboards/simple 3D models rendered via the web frontend's 3D stack — most likely WebGPU. Biggest learning curve of this phase either way; the specific API changed (was raylib's `Camera3D`/mesh/lighting surface) but the goal of gaining real 3D rendering experience didn't. |

@@ -50,9 +50,8 @@ concept EnemyConstraints = requires(
     EnemyCount enemyCount,
     float dt
 ) {
-  { W::activeRows(enemyCount) } -> std::same_as<EnemyCount>;
+  { W::FORMATION } -> std::convertible_to<FormationShape>;
   { W::formationEntrance(activeRows) } -> std::same_as<LinearEntrance>;
-  { W::formationSlot(enemyRow, enemyCol) } -> std::same_as<mathlib::Vec3f>;
   { W::moveFormation(motion, extends, dt) } -> std::same_as<mathlib::Vec3f>;
 };
 
@@ -113,18 +112,15 @@ struct FlatWorld {
       .speed = 70.0f
   };
 
-  static constexpr LinearEntrance formationEntrance(EnemyCount activeRows) {
-    constexpr auto width =
-        (ENEMY_COLS * EnemySimState::SIZE.x) + (EnemiesPoolSimState::SPACING_X * (ENEMY_COLS - 1));
+  static constexpr LinearEntrance formationEntrance(EnemyCount activeEnemies) {
+    const auto depth = -FORMATION.slot(activeEnemies - 1).z;
+    const auto middle = FORMATION.activeCentre(activeEnemies);
 
     // The formation starts in such a way that the bottom of it is at 30 units
     // above the top of the screen, regardless of the amounts of initial rows.
     // It also starts at the center horizontally.
-    const auto depth = EnemiesPoolSimState::PITCH_Z * (activeRows - 1);
     const mathlib::Vec3f start = {
-        FIELD_BOUNDS.center().x - width / 2.0f + EnemySimState::SIZE.x / 2.0f,
-        0,
-        FIELD_BOUNDS.max.z + 30.0f + depth
+        FIELD_BOUNDS.center().x - middle.x, 0, FIELD_BOUNDS.max.z + 30.0f + depth
     };
 
     return {
@@ -154,12 +150,12 @@ struct FlatWorld {
   static constexpr auto BOSS_BOUNDS = FIELD_BOUNDS.flattenedToXY(BOSS_ENTRANCE.trajectory.end.z)
                                           .resizeBy({-BossSimState::SIZE.x, 0, 0});
 
+  static constexpr FormationShape FORMATION{
+      .counts = {10, 1, 8}, .pitch = EnemiesPoolSimState::PITCH
+  };
+
   static mathlib::Vec3f moveDirection(Button b) {
     return {axis(b, Button::LEFT, Button::RIGHT), 0, 0};
-  }
-
-  static mathlib::Vec3f formationSlot(EnemyCount row, EnemyCount col) {
-    return {col * EnemiesPoolSimState::PITCH_X, 0, -row * EnemiesPoolSimState::PITCH_Z};
   }
 
   static mathlib::Vec3f
@@ -207,10 +203,6 @@ struct FlatWorld {
     return overflow
                ? overflow.value()
                : position + mathlib::Vec3f{motion.direction * BossMotion::CYCLE_SPEED * dt, 0, 0};
-  }
-
-  static constexpr EnemyCount activeRows(EnemyCount count) {
-    return (count + ENEMY_COLS / 2) / ENEMY_COLS;
   }
 };
 

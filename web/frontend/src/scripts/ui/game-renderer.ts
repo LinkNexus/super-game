@@ -249,10 +249,7 @@ function drawEnemies(enemies: EnemySlot[], offset: Vec3) {
       enemies[i]![1] === EnemyType.TYPE_1 ? "enemy1" : "enemy2",
     );
     const size = toScreenSizeVec(appModule.SIM_ENEMY_SIZE);
-    const pos = appModule.FlatWorld.formationSlot(
-      Math.floor(i / appModule.SIM_ENEMY_COLS),
-      i % appModule.SIM_ENEMY_COLS,
-    );
+    const pos = appModule.FlatWorld.formationSlot(i);
 
     const realPos = {
       x: offset.x + pos.x,

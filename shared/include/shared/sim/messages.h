@@ -177,7 +177,7 @@ struct BossState {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BossState, position, active, health, max_health)
 
-using EnemiesPoolState = std::array<std::pair<bool, EnemyType>, ENEMY_COLS * MAX_ENEMY_ROWS>;
+using EnemiesPoolState = std::array<std::pair<bool, EnemyType>, MAX_ENEMIES>;
 
 struct CommonGameState {
   ActiveBulletsPoolState bullets{};

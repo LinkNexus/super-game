@@ -534,10 +534,7 @@ function spawnEnemiesExplosions(before: CoopGameState, after: CoopGameState) {
     const isAlive = after.enemies[i]?.[0];
 
     if (wasAlive && !isAlive) {
-      const slot = appModule.FlatWorld.formationSlot(
-        Math.floor(i / appModule.SIM_ENEMY_COLS),
-        i % appModule.SIM_ENEMY_COLS,
-      );
+      const slot = appModule.FlatWorld.formationSlot(i);
 
       const pos = {
         x: after.enemies_offset.x + slot.x,

@@ -152,9 +152,7 @@ public:
       players_[slot].emplace().init(*id, W::playerEntrance(0.0f), INITIAL_PLAYER_LIVES, 0.0f);
     }
 
-    enemies_pool_.init(
-        W::formationEntrance, initial_player_count_, W::formationSlot, W::activeRows
-    );
+    enemies_pool_.init(W::FORMATION, W::formationEntrance, initial_player_count_);
 
     boss_ = BossSimState();
     phase_ = CoopGamePhase::PLAYERS_ENTRANCE;

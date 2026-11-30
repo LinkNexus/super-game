@@ -16,6 +16,9 @@ namespace {
 
 constexpr float TOLERANCE = 0.01f;
 
+// One line of the formation along x: the active count is always a multiple.
+constexpr EnemyCount LINE = FlatWorld::FORMATION.counts.x;
+
 TEST(flat_field_is_centred_on_the_origin) {
   const auto field = FlatWorld::FIELD_BOUNDS;
 
@@ -61,11 +64,26 @@ TEST(flat_boss_entrance_ends_on_the_centre_line) {
 /// The formation's anchor is its far-left enemy's centre, so the far-left and
 /// far-right centres must straddle the field's centre equally.
 TEST(flat_formation_entrance_ends_centred) {
-  for (EnemyCount rows = 1; rows <= MAX_ENEMY_ROWS; ++rows) {
-    const auto left = FlatWorld::formationEntrance(rows).trajectory.end;
-    const auto right = left + FlatWorld::formationSlot(0, ENEMY_COLS - 1);
+  for (EnemyCount active = LINE; active <= MAX_ENEMIES; active += LINE) {
+    const auto left = FlatWorld::formationEntrance(active).trajectory.end;
+    const auto right = left + FlatWorld::FORMATION.slot(LINE - 1);
 
     CHECK_NEAR((left.x + right.x) / 2.0f, FlatWorld::FIELD_BOUNDS.center().x, TOLERANCE);
+  }
+}
+
+/// The nearest active row starts just outside the field, and the formation
+/// ends inside it, however many rows are active (L88 keeps today's entrance).
+TEST(flat_formation_enters_from_outside_the_field) {
+  const auto field = FlatWorld::FIELD_BOUNDS;
+
+  for (EnemyCount active = LINE; active <= MAX_ENEMIES; active += LINE) {
+    const auto entrance = FlatWorld::formationEntrance(active).trajectory;
+    const auto nearest = FlatWorld::FORMATION.slot(active - 1);
+
+    CHECK_NEAR(entrance.start.z + nearest.z, field.max.z + 30.0f, TOLERANCE);
+    CHECK(field.containsPoint(entrance.end + nearest));
+    CHECK(field.containsPoint(entrance.end));
   }
 }
 

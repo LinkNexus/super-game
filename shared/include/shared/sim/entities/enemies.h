@@ -28,34 +28,68 @@ struct EnemySimState {
   mathlib::Cuboidf getHitBox() const;
 };
 
+struct FormationShape {
+  struct {
+    EnemyCount x, y, z;
+  } counts;
+
+  mathlib::Vec3f pitch;
+  mathlib::Vec3f stagger{};
+
+  constexpr std::size_t size() const { return counts.x * counts.y * counts.z; }
+
+  constexpr std::size_t index(EnemyCount ix, EnemyCount iy, EnemyCount iz) const {
+    return iz * counts.x * counts.y + iy * counts.x + ix;
+  }
+
+  constexpr mathlib::Vec3f slot(std::size_t idx) const {
+    const auto ix = idx % counts.x;
+    const auto iy = (idx / counts.x) % counts.y;
+    const auto iz = idx / (counts.x * counts.y);
+
+    return mathlib::Vec3f(static_cast<float>(ix), -static_cast<float>(iy), -static_cast<float>(iz))
+        .scaledBy(pitch)
+        .added(iz % 2 == 1 ? stagger : mathlib::Vec3f::zero());
+  }
+
+  constexpr std::optional<std::size_t> ahead(std::size_t idx) const {
+    const auto next = idx + counts.x * counts.y;
+    if (next >= size())
+      return std::nullopt;
+    return next;
+  }
+
+  constexpr EnemyCount roundedToLines(EnemyCount count) const {
+    return (count + counts.x / 2) / counts.x * counts.x;
+  }
+
+  constexpr mathlib::Vec3f activeCentre(std::size_t count) const {
+    auto lo = slot(0), hi = slot(0);
+    for (std::size_t i = 1; i < count; ++i) {
+      lo = lo.minWith(slot(i));
+      hi = hi.maxWith(slot(i));
+    }
+
+    return (lo + hi) / 2.0f;
+  }
+};
+
 /// Owns the whole enemy grid: entrance descent, side-to-side/step-down
 /// movement, per-enemy shooting, and win/loss condition checks
 /// (allEnemiesDefeated / reachedPlayer).
 struct EnemiesPoolSimState {
-  using GetSlotFn = mathlib::Vec3f (*)(EnemyCount, EnemyCount);
   using GetEntranceFn = LinearEntrance (*)(EnemyCount);
-  using GetEnemiesRowsFn = EnemyCount (*)(EnemyCount);
 
-  static constexpr auto SPACING_X = 40.0f;
-  static constexpr auto SPACING_Z = 40.0f;
-  static constexpr auto PITCH_Z = EnemySimState::SIZE.z + SPACING_Z;
-  static constexpr auto PITCH_X = EnemySimState::SIZE.x + SPACING_X;
+  static constexpr auto SPACING = 40.0f;
+  static constexpr auto PITCH = EnemySimState::SIZE + mathlib::Vec3f(SPACING);
 
-  EnemyCount active_rows{};
-  std::array<EnemySimState, MAX_ENEMY_ROWS * ENEMY_COLS> enemies{};
+  FormationShape shape;
+  EnemyCount active_count{};
+  std::array<EnemySimState, MAX_ENEMIES> enemies{};
   mathlib::Vec3f offset{};
-  GetSlotFn slot_fn;
   LinearEntrance entrance{};
 
-  /// Resets the grid for a new match: marks the first `active_rows`
-  /// rows (per @p playersCount, see ROWS_PER_PLAYERS_COUNT) alive and the
-  /// rest dead, and resets formation position/direction.
-  void init(
-      GetEntranceFn entranceFn,
-      PlayerCount playersCount,
-      EnemiesPoolSimState::GetSlotFn getSlotFn,
-      GetEnemiesRowsFn getEnemiesRowsFn
-  );
+  void init(const FormationShape &shape, const GetEntranceFn entranceFn, PlayerCount playersCount);
 
   void stepEntrance(float dt);
 
