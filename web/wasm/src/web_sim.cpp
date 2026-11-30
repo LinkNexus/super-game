@@ -137,10 +137,6 @@ EMSCRIPTEN_BINDINGS(supergame) {
   emscripten::constant("SIM_BULLET_SIZE", BulletSimState::SIZE);
 
   emscripten::constant("SIM_ENEMY_SIZE", EnemySimState::SIZE);
-  emscripten::constant("SIM_ENEMIES_POOL_SPACING_X", EnemiesPoolSimState::SPACING_X);
-  emscripten::constant("SIM_ENEMIES_POOL_SPACING_Z", EnemiesPoolSimState::SPACING_Z);
-  emscripten::constant("SIM_ENEMY_COLS", ENEMY_COLS);
-  emscripten::constant("SIM_MAX_ENEMY_ROWS", MAX_ENEMY_ROWS);
 
   emscripten::constant("SIM_BOSS_SIZE", BossSimState::SIZE);
 
@@ -182,7 +178,9 @@ EMSCRIPTEN_BINDINGS(supergame) {
       .value("SHOOT", Button::SHOOT);
 
   emscripten::class_<FlatWorld>("FlatWorld")
-      .class_function("formationSlot", &FlatWorld::formationSlot);
+      .class_function(
+          "formationSlot", +[](std::size_t idx) { return FlatWorld::FORMATION.slot(idx); }
+      );
 
   emscripten::class_<WebSim>("WebSim")
       .constructor<>()

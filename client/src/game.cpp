@@ -6,6 +6,7 @@
 #include "shared/sim/constants.h"
 #include "shared/sim/messages.h"
 #include "shared/sim/types.h"
+#include "shared/sim/world.h"
 #include "types.h"
 #include "utils.h"
 #include <algorithm>
@@ -658,16 +659,7 @@ void Game::spawnEnemyExplosions(
     bool is_alive = after.enemies[idx].first;
 
     if (was_alive && !is_alive) {
-      const auto position =
-          after.enemies_offset +
-          mathlib::Vec3f{
-              (idx % shared::sim::ENEMY_COLS) * (shared::sim::EnemySimState::SIZE.x +
-                                                 shared::sim::EnemiesPoolSimState::SPACING_X),
-              0.0f,
-              -(int)(idx / shared::sim::ENEMY_COLS) *
-                  (shared::sim::EnemySimState::SIZE.z + shared::sim::EnemiesPoolSimState::SPACING_Z)
-          };
-
+      const auto position = after.enemies_offset + shared::sim::FlatWorld::FORMATION.slot(idx);
       spawnExplosion(toRaylibVec(position), after.enemies[idx].second);
     }
   }

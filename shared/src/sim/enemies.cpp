@@ -17,7 +17,7 @@ static_assert(scaled(30, 50, 3, MAX_PLAYERS_COOP) <= MAX_ENEMIES);
 void shared::sim::EnemiesPoolSimState::placeEnemy(
     shared::sim::EnemySimState &enemy, std::size_t idx
 ) {
-  enemy.position = offset + slot_fn(idx / shared::sim::ENEMY_COLS, idx % shared::sim::ENEMY_COLS);
+  enemy.position = offset + shape.slot(idx);
 }
 
 void shared::sim::EnemySimState::spawnBullet(BulletsPool &bulletsPool) const {
@@ -29,20 +29,17 @@ void shared::sim::EnemySimState::spawnBullet(BulletsPool &bulletsPool) const {
 }
 
 void shared::sim::EnemiesPoolSimState::init(
-    GetEntranceFn entranceFn,
-    PlayerCount playersCount,
-    EnemiesPoolSimState::GetSlotFn getSlotFn,
-    GetEnemiesRowsFn getEnemiesRowsFn
+    const FormationShape &shape, const GetEntranceFn entranceFn, PlayerCount playersCount
 ) {
-  active_rows = getEnemiesRowsFn(scaled(30, 50, 3, playersCount));
-  slot_fn = getSlotFn;
-  entrance = entranceFn(active_rows);
+  this->shape = shape;
+  active_count = shape.roundedToLines(scaled(30, 50, 3, playersCount));
+  entrance = entranceFn(active_count);
   offset = entrance.trajectory.start;
 
   for (std::size_t idx = 0; idx < enemies.size(); ++idx) {
     auto &enemy = enemies[idx];
 
-    if (idx / ENEMY_COLS >= active_rows) {
+    if (idx >= active_count) {
       enemy.alive = false;
       continue;
     }
@@ -82,22 +79,15 @@ void shared::sim::EnemiesPoolSimState::step(
 
     enemy.shooting_cooldown -= dt;
 
-    if (enemy.shooting_cooldown <= 0.0f &&
-        (idx + ENEMY_COLS >= enemies.size() || !enemies[idx + ENEMY_COLS].alive)) {
-      bool ally_ahead = false;
-      auto current_idx = idx + ENEMY_COLS;
+    auto next = shape.ahead(idx);
+    while (next && !enemies[*next].alive)
+      next = shape.ahead(*next);
 
-      while (!ally_ahead && current_idx < enemies.size()) {
-        ally_ahead = enemies[current_idx].alive;
-        current_idx += ENEMY_COLS;
-      }
-
-      if (!ally_ahead) {
-        enemy.spawnBullet(bulletsPool);
-        enemy.shooting_cooldown = RndGenerator::getRandom(
-            EnemySimState::SHOOTING_INTERVAL_MIN, EnemySimState::SHOOTING_INTERVAL_MAX
-        );
-      }
+    if (enemy.shooting_cooldown <= 0.0f && !next) {
+      enemy.spawnBullet(bulletsPool);
+      enemy.shooting_cooldown = RndGenerator::getRandom(
+          EnemySimState::SHOOTING_INTERVAL_MIN, EnemySimState::SHOOTING_INTERVAL_MAX
+      );
     }
 
     placeEnemy(enemy, idx);

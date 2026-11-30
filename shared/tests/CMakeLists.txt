@@ -1,6 +1,7 @@
 add_executable(supergame-shared-tests
     test_coop_sim.cpp
     test_flat_world.cpp
+    test_formation.cpp
     test_pvp_sim.cpp
     test_rail_world.cpp
     test_wire.cpp

@@ -86,10 +86,7 @@ void EntityDesigner::drawEnemies(
 ) const {
   for (std::size_t idx = 0; idx < enemies.size(); ++idx) {
     if (enemies[idx].first) {
-      const auto position =
-          offset + shared::sim::FlatWorld::formationSlot(
-                       idx / shared::sim::ENEMY_COLS, idx % shared::sim::ENEMY_COLS
-                   );
+      const auto position = offset + shared::sim::FlatWorld::FORMATION.slot(idx);
 
       drawEnemy(toRaylibVec(position), enemies[idx].second);
     }

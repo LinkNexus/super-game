@@ -283,7 +283,7 @@ TEST(coop_enemy_grid_scales_with_the_starting_player_count) {
   CHECK(aliveEnemies(soloState) > 0u);
   CHECK(aliveEnemies(fullState) > aliveEnemies(soloState));
   // A full roster gets the whole grid - the top row of ROWS_PER_PLAYERS_COUNT.
-  CHECK_EQ(aliveEnemies(fullState), static_cast<std::size_t>(MAX_ENEMY_ROWS * ENEMY_COLS));
+  CHECK_EQ(aliveEnemies(fullState), static_cast<std::size_t>(MAX_ENEMIES));
 }
 
 /// The regression this pins: if the grid were sized from live occupancy
@@ -364,10 +364,11 @@ TEST(coop_enemy_count_follows_the_formula) {
 /// Flat fits the count to whole rows: a row is all alive or all dead.
 TEST(coop_flat_fills_whole_rows_only) {
   const auto check = [](const CoopGameState &state) {
-    for (std::size_t row = 0; row < MAX_ENEMY_ROWS; ++row) {
-      const auto first = state.enemies[row * ENEMY_COLS].first;
-      for (std::size_t col = 1; col < ENEMY_COLS; ++col)
-        CHECK_EQ(state.enemies[row * ENEMY_COLS + col].first, first);
+    const std::size_t cols = FlatWorld::FORMATION.counts.x;
+    for (std::size_t row = 0; row < FlatWorld::FORMATION.counts.z; ++row) {
+      const auto first = state.enemies[row * cols].first;
+      for (std::size_t col = 1; col < cols; ++col)
+        CHECK_EQ(state.enemies[row * cols + col].first, first);
     }
   };
 
