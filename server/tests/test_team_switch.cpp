@@ -14,14 +14,14 @@
 #include "shared/sim/constants.h"
 #include "shared/sim/messages.h"
 #include "shared/wire.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <variant>
 
-using testing::FakeConnection;
-using testing::fakeConnection;
+using test_support::FakeConnection;
+using test_support::fakeConnection;
 
 namespace {
 
@@ -142,11 +142,11 @@ TEST(a_players_lobby_team_id_is_its_team_id_in_the_match) {
   REQUIRE(game.handleClientMessage(aData, readyFrame(1, true)));
   REQUIRE(game.handleClientMessage(bData, readyFrame(2, true)));
   REQUIRE(game.isRunning());
-  REQUIRE(testing::stepUntil(game, [] { return true; }));
+  REQUIRE(test_support::stepUntil(game, [] { return true; }));
 
-  const auto state = testing::pvpState(a);
-  const auto *team1 = testing::teamById(state, *lobbyTeamOf1);
-  const auto *team2 = testing::teamById(state, *lobbyTeamOf2);
+  const auto state = test_support::pvpState(a);
+  const auto *team1 = test_support::teamById(state, *lobbyTeamOf1);
+  const auto *team2 = test_support::teamById(state, *lobbyTeamOf2);
   REQUIRE(team1 != nullptr);
   REQUIRE(team2 != nullptr);
 
@@ -457,8 +457,8 @@ TEST(a_switch_during_a_running_match_changes_nothing) {
   game.handleClientMessage(aData, switchTeamFrame(1, t1));
 
   CHECK(game.isRunning());
-  REQUIRE(testing::stepUntil(game, [] { return true; }));
-  CHECK_EQ(testing::livePlayers(testing::pvpState(a)), 2u);
+  REQUIRE(test_support::stepUntil(game, [] { return true; }));
+  CHECK_EQ(test_support::livePlayers(test_support::pvpState(a)), 2u);
 }
 
 // --- Ready -------------------------------------------------------------
@@ -519,11 +519,11 @@ TEST(a_switched_player_starts_the_match_on_its_new_team) {
   REQUIRE(game.handleClientMessage(dData, readyFrame(4, true)));
   REQUIRE(game.isRunning());
 
-  REQUIRE(testing::stepUntil(game, [] { return true; }));
-  const auto state = testing::pvpState(a);
-  CHECK_EQ(testing::livePlayers(state), 4u);
+  REQUIRE(test_support::stepUntil(game, [] { return true; }));
+  const auto state = test_support::pvpState(a);
+  CHECK_EQ(test_support::livePlayers(state), 4u);
 
-  const auto *team = testing::teamById(state, t1);
+  const auto *team = test_support::teamById(state, t1);
   REQUIRE(team != nullptr);
 
   std::size_t found = 0;
@@ -546,7 +546,7 @@ TEST(a_same_machine_duo_can_play_an_online_1v1) {
   REQUIRE(game.handleClientMessage(aData, readyFrame(2, true)));
   REQUIRE(game.isRunning());
 
-  REQUIRE(testing::stepUntil(game, [] { return true; }));
-  const auto state = testing::pvpState(a);
-  CHECK_EQ(testing::livePlayers(state), 2u);
+  REQUIRE(test_support::stepUntil(game, [] { return true; }));
+  const auto state = test_support::pvpState(a);
+  CHECK_EQ(test_support::livePlayers(state), 2u);
 }

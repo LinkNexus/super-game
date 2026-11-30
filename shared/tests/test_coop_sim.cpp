@@ -7,7 +7,7 @@
 /// timing is the only randomised input to the coop sim, and nothing asserted
 /// below is a function of it.
 
-#include "test_harness.h"
+#include <testing/testing.hpp>
 
 #include "shared/helpers.h"
 #include "shared/sim/constants.h"

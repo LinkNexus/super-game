@@ -17,12 +17,12 @@
 #include "match_support.h"
 #include "shared/helpers.h"
 #include "shared/sim/messages.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 #include <variant>
 
-using testing::FakeConnection;
-using testing::fakeConnection;
-using testing::readyConnection;
+using test_support::FakeConnection;
+using test_support::fakeConnection;
+using test_support::readyConnection;
 
 namespace {
 

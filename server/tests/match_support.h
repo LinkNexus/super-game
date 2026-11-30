@@ -18,7 +18,7 @@
 #include <optional>
 #include <string_view>
 
-namespace testing {
+namespace test_support {
 
 /// Steps @p game at the fixed tick rate until @p predicate holds, up to
 /// @p maxTicks. Returns whether it held.
@@ -158,4 +158,4 @@ inline bool hasPlayerNamed(const shared::sim::PvPGameState &state, std::string_v
   return false;
 }
 
-} // namespace testing
+} // namespace test_support

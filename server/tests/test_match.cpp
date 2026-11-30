@@ -14,18 +14,18 @@
 #include "shared/sim/constants.h"
 #include "shared/helpers.h"
 #include "shared/sim/messages.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 #include <array>
 
-using testing::coopState;
-using testing::FakeConnection;
-using testing::fakeConnection;
-using testing::readyConnection;
-using testing::findPlayer;
-using testing::hasPlayerNamed;
-using testing::livePlayers;
-using testing::pvpState;
-using testing::stepUntil;
+using test_support::coopState;
+using test_support::FakeConnection;
+using test_support::fakeConnection;
+using test_support::readyConnection;
+using test_support::findPlayer;
+using test_support::hasPlayerNamed;
+using test_support::livePlayers;
+using test_support::pvpState;
+using test_support::stepUntil;
 
 namespace {
 
@@ -266,7 +266,7 @@ TEST(coop_input_still_reaches_the_right_ship_with_unified_ids) {
   CoopGame game;
   startCoopMatch(game, a, b, /*firstId=*/7, /*secondId=*/8);
 
-  REQUIRE(testing::stepPastCoopEntrance(game, a));
+  REQUIRE(test_support::stepPastCoopEntrance(game, a));
   const auto before = coopState(a);
   const auto movedBefore = findPlayer(before, 7);
   const auto stillBefore = findPlayer(before, 8);
@@ -295,7 +295,7 @@ TEST(coop_routes_a_held_movement_press_to_only_that_players_ship) {
   CoopGame game;
   startCoopMatch(game, a, b);
 
-  REQUIRE(testing::stepPastCoopEntrance(game, a));
+  REQUIRE(test_support::stepPastCoopEntrance(game, a));
   const auto before = coopState(a);
   const auto movedBefore = findPlayer(before, 1);
   const auto stillBefore = findPlayer(before, 2);
@@ -322,7 +322,7 @@ TEST(coop_moves_a_ship_the_other_way_on_a_left_press) {
   CoopGame game;
   startCoopMatch(game, a, b);
 
-  REQUIRE(testing::stepPastCoopEntrance(game, a));
+  REQUIRE(test_support::stepPastCoopEntrance(game, a));
   const auto before = findPlayer(coopState(a), 1);
   REQUIRE(before.has_value());
 
@@ -384,7 +384,7 @@ TEST(pvp_2v2_packs_a_distinct_input_for_every_player) {
   PvPGame game{/*team_size=*/2, /*team_count=*/2};
   startTeamMatch(game, a, b);
 
-  REQUIRE(testing::stepToPvPFight(game, a));
+  REQUIRE(test_support::stepToPvPFight(game, a));
   const auto before =
       std::array{playerX(a, 1), playerX(a, 2), playerX(a, 3), playerX(a, 4)};
 
@@ -417,7 +417,7 @@ TEST(pvp_2v2_routes_a_press_to_only_that_players_ship) {
   PvPGame game{/*team_size=*/2, /*team_count=*/2};
   startTeamMatch(game, a, b);
 
-  REQUIRE(testing::stepToPvPFight(game, a));
+  REQUIRE(test_support::stepToPvPFight(game, a));
   const auto before =
       std::array{playerX(a, 1), playerX(a, 2), playerX(a, 3), playerX(a, 4)};
 
@@ -473,8 +473,8 @@ TEST(pvp_disconnect_frees_both_the_team_slot_and_the_socket) {
   const auto &teamIds = game.getTeamIds();
   const auto &players = game.getPlayers();
 
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[0], players), 0);
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[1], players), 1);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[0], players), 0);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[1], players), 1);
   CHECK_EQ(game.getPlayerSockets().size(), 1u);
   CHECK(game.findPlayerById(1) == nullptr);
   CHECK(game.findPlayerById(2) != nullptr);
@@ -528,13 +528,13 @@ TEST(pvp_2v2_keeps_the_match_running_when_a_team_loses_one_of_two) {
   REQUIRE(game.isRunning());
 
   const auto &teamIds = game.getTeamIds();
-  REQUIRE(testing::countPlayersInTeam(teamIds[1], game.getPlayers()) == 2);
+  REQUIRE(test_support::countPlayersInTeam(teamIds[1], game.getPlayers()) == 2);
 
-  REQUIRE(testing::stepToPvPFight(game, a));
+  REQUIRE(test_support::stepToPvPFight(game, a));
   game.removePlayers(&b);
   game.update(shared::sim::FIXED_DT);
 
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[1], game.getPlayers()), 1);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[1], game.getPlayers()), 1);
   CHECK_EQ(game.isOver(), false);
   CHECK_EQ(game.isRunning(), true);
 
@@ -576,8 +576,8 @@ TEST(pvp_2v2_ends_once_a_whole_team_is_eliminated) {
   const auto state = pvpState(a);
   CHECK_EQ(state.phase, shared::sim::PvPGamePhase::END);
 
-  const auto *winner = testing::teamById(state, 1);
-  const auto *loser = testing::teamById(state, 2);
+  const auto *winner = test_support::teamById(state, 1);
+  const auto *loser = test_support::teamById(state, 2);
   REQUIRE(winner != nullptr);
   REQUIRE(loser != nullptr);
   CHECK_EQ(winner->outcome, shared::sim::PvPGameTeamOutcome::WON);
@@ -651,7 +651,7 @@ TEST(pvp_disconnect_after_the_match_is_over_still_frees_the_socket) {
   const auto &players = game.getPlayers();
   for (const auto &teamId : game.getTeamIds()) {
     if (teamId)
-      rosterPlayers += testing::countPlayersInTeam(teamId, players);
+      rosterPlayers += test_support::countPlayersInTeam(teamId, players);
   }
 
   CHECK_EQ(rosterPlayers, 0u);

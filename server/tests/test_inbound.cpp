@@ -23,13 +23,13 @@
 #include "shared/sim/constants.h"
 #include "shared/sim/messages.h"
 #include "shared/wire.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
 
-using testing::FakeConnection;
-using testing::fakeConnection;
+using test_support::FakeConnection;
+using test_support::fakeConnection;
 
 namespace {
 

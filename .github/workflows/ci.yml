@@ -56,7 +56,8 @@ jobs:
   # std::optional<Team>::emplace() (is_constructible_v<Team> false while the
   # builtin says true) - a toolchain bug, absent with clang + libc++.
   #
-  # Only vendor/mathlib (shared/ needs it): `tests-asan` inherits `tests`
+  # Only vendor/mathlib (shared/ needs it) and vendor/testing-cpp (the test
+  # harness): `tests-asan` inherits `tests`
   # (BUILD_CLIENT=OFF, BUILD_SERVER=OFF), and supergame-server-lib names no
   # uWS type. The id stays
   # `test-shared` because docker-server and publish-release `needs:` it, so a
@@ -80,8 +81,8 @@ jobs:
         with:
           submodules: false
 
-      - name: Init mathlib submodule
-        run: git submodule update --init vendor/mathlib
+      - name: Init mathlib + testing-cpp submodules
+        run: git submodule update --init vendor/mathlib vendor/testing-cpp
 
       - name: Build tests (GCC 14, ASan + UBSan)
         run: |
@@ -94,8 +95,8 @@ jobs:
   # shared/ compiled to wasm by Emscripten (the `web` preset), with the sim
   # suite run under node: proves the simulation behaves the same on wasm32
   # (32-bit size_t/long) as natively, and that supergame-web-sim links. Same
-  # emscripten as flake.nix's `web` shell - bump together. Only vendor/mathlib:
-  # the preset builds only shared/, its tests and the web target. docker-web
+  # emscripten as flake.nix's `web` shell - bump together. Only vendor/mathlib and
+  # vendor/testing-cpp: the preset builds only shared/, its tests and the web target. docker-web
   # `needs:` it, so a failing wasm test blocks a deploy.
   test-web:
     runs-on: ubuntu-latest
@@ -113,8 +114,8 @@ jobs:
         with:
           submodules: false
 
-      - name: Init mathlib submodule
-        run: git submodule update --init vendor/mathlib
+      - name: Init mathlib + testing-cpp submodules
+        run: git submodule update --init vendor/mathlib vendor/testing-cpp
 
       - name: Build (Emscripten)
         run: |
@@ -157,7 +158,7 @@ jobs:
           fi
           files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
           echo "$files"
-          if grep -qE '^(client/|shared/|assets/|vendor/|cmake/|tests/harness/|CMakeLists\.txt$|CMakePresets\.json$|\.gitmodules$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+          if grep -qE '^(client/|shared/|assets/|vendor/|cmake/|CMakeLists\.txt$|CMakePresets\.json$|\.gitmodules$|\.github/workflows/ci\.yml$)' <<< "$files"; then
             echo "desktop=true" >> "$GITHUB_OUTPUT"
           else
             echo "desktop=false" >> "$GITHUB_OUTPUT"
@@ -206,7 +207,7 @@ jobs:
           # restore-keys lets a PR warm from the newest existing cache -
           # under the branch-name key, every PR started cold. The `trixie`
           # segment keeps objects from another compiler from being restored.
-          key: client-linux-trixie-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'client/CMakeLists.txt', 'server/CMakeLists.txt', 'shared/CMakeLists.txt', 'shared/tests/CMakeLists.txt', 'server/tests/CMakeLists.txt', 'tests/harness/CMakeLists.txt', 'cmake/**', 'vendor/*.cmake', '.gitmodules') }}
+          key: client-linux-trixie-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'client/CMakeLists.txt', 'server/CMakeLists.txt', 'shared/CMakeLists.txt', 'shared/tests/CMakeLists.txt', 'server/tests/CMakeLists.txt', 'cmake/**', 'vendor/*.cmake', '.gitmodules') }}
           restore-keys: client-linux-trixie-
 
       - name: Build (debug, compile check)
@@ -259,7 +260,7 @@ jobs:
           path: |
             build/client
             build/client-release
-          key: client-macos-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'client/CMakeLists.txt', 'server/CMakeLists.txt', 'shared/CMakeLists.txt', 'shared/tests/CMakeLists.txt', 'server/tests/CMakeLists.txt', 'tests/harness/CMakeLists.txt', 'cmake/**', 'vendor/*.cmake', '.gitmodules') }}
+          key: client-macos-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'client/CMakeLists.txt', 'server/CMakeLists.txt', 'shared/CMakeLists.txt', 'shared/tests/CMakeLists.txt', 'server/tests/CMakeLists.txt', 'cmake/**', 'vendor/*.cmake', '.gitmodules') }}
           restore-keys: client-macos-
 
       - name: Build (debug, compile check)
@@ -315,7 +316,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/windows-client-release
-          key: client-windows-trixie-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'client/CMakeLists.txt', 'server/CMakeLists.txt', 'shared/CMakeLists.txt', 'shared/tests/CMakeLists.txt', 'server/tests/CMakeLists.txt', 'tests/harness/CMakeLists.txt', 'cmake/**', 'vendor/*.cmake', '.gitmodules') }}
+          key: client-windows-trixie-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'client/CMakeLists.txt', 'server/CMakeLists.txt', 'shared/CMakeLists.txt', 'shared/tests/CMakeLists.txt', 'server/tests/CMakeLists.txt', 'cmake/**', 'vendor/*.cmake', '.gitmodules') }}
           restore-keys: client-windows-trixie-
 
       - name: Build

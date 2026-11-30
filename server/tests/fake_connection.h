@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-namespace testing {
+namespace test_support {
 
 /// A `WsConnection` that keeps every frame instead of writing it anywhere.
 /// JSON unless a case asks for another format (L82).
@@ -74,4 +74,4 @@ fakeConnection(FakeConnection &connection, std::initializer_list<ServerPlayerId>
   return data;
 }
 
-} // namespace testing
+} // namespace test_support

@@ -1,7 +1,7 @@
 /// Tests for `Flat`'s geometry on its own, without a sim (L85: the field is
 /// centred on the origin, and everything placed in it follows).
 
-#include "test_harness.h"
+#include <testing/testing.hpp>
 
 #include "shared/sim/constants.h"
 #include "shared/sim/world.h"
