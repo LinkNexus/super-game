@@ -2,7 +2,7 @@
 /// surface. PvP has no enemies or boss and therefore no `RndGenerator` use at
 /// all, so every case here is fully deterministic.
 
-#include "test_harness.h"
+#include <testing/testing.hpp>
 
 #include "shared/helpers.h"
 #include "shared/sim/constants.h"

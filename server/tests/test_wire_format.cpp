@@ -12,14 +12,14 @@
 #include "nlohmann/json.hpp"
 #include "shared/sim/messages.h"
 #include "shared/wire.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 #include <string>
 
 using shared::WireFormat;
-using testing::FakeConnection;
-using testing::fakeConnection;
-using testing::readyConnection;
-using testing::stepUntil;
+using test_support::FakeConnection;
+using test_support::fakeConnection;
+using test_support::readyConnection;
+using test_support::stepUntil;
 
 namespace {
 

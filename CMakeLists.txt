@@ -151,8 +151,8 @@ endif()
 if(BUILD_TESTS)
     enable_testing()
 
-    # The runner/assertion macros, shared by both test binaries below.
-    add_subdirectory(tests/harness)
+    # testing-cpp, the harness both test binaries below link.
+    include(vendor/testing-cpp.cmake)
 
     add_subdirectory(shared/tests)
 

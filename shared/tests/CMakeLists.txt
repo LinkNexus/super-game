@@ -8,7 +8,7 @@ add_executable(supergame-shared-tests
 
 target_link_libraries(supergame-shared-tests PRIVATE
     supergame-shared
-    supergame-test-harness
+    testing::main
     supergame-warnings
 )
 

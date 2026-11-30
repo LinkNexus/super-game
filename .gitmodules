@@ -14,3 +14,6 @@
 [submodule "vendor/mathlib"]
 	path = vendor/mathlib
 	url = https://github.com/LinkNexus/mathlib-cpp
+[submodule "vendor/testing-cpp"]
+	path = vendor/testing-cpp
+	url = https://github.com/LinkNexus/testing-cpp

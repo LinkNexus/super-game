@@ -2,7 +2,7 @@
 /// x-y plane at a fixed z. Values are checked by how they relate, not by the
 /// exact numbers, which stay tunable until L48 shows them.
 
-#include "test_harness.h"
+#include <testing/testing.hpp>
 
 #include "shared/sim/entities/player.h"
 #include "shared/sim/world.h"

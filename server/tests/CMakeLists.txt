@@ -9,7 +9,7 @@ add_executable(supergame-server-tests
 
 target_link_libraries(supergame-server-tests PRIVATE
     supergame-server-lib
-    supergame-test-harness
+    testing::main
     supergame-warnings
 )
 

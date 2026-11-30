@@ -10,7 +10,7 @@
 #include "nlohmann/json.hpp"
 #include "shared/sim/messages.h"
 #include "shared/wire.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 #include <optional>
 #include <string>
 

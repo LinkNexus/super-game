@@ -7,11 +7,11 @@
 #include "helpers.h"
 #include "shared/sim/constants.h"
 #include "shared/helpers.h"
-#include "test_harness.h"
+#include <testing/testing.hpp>
 
-using testing::FakeConnection;
-using testing::fakeConnection;
-using testing::readyConnection;
+using test_support::FakeConnection;
+using test_support::fakeConnection;
+using test_support::readyConnection;
 
 TEST(coop_two_single_slot_connections_occupy_distinct_slots) {
   FakeConnection a, b;
@@ -115,8 +115,8 @@ TEST(pvp_auto_balances_arrivals_across_teams) {
   const auto &teamIds = game.getTeamIds();
   const auto &players = game.getPlayers();
 
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[0], players), 1);
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[1], players), 1);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[0], players), 1);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[1], players), 1);
   CHECK_EQ(game.thereIsEnoughPlayers(), true);
 }
 
@@ -129,8 +129,8 @@ TEST(pvp_duo_on_one_connection_lands_on_a_single_team) {
   const auto &teamIds = game.getTeamIds();
   const auto &players = game.getPlayers();
 
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[0], players), 2);
-  CHECK_EQ(testing::countPlayersInTeam(teamIds[1], players), 0);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[0], players), 2);
+  CHECK_EQ(test_support::countPlayersInTeam(teamIds[1], players), 0);
   CHECK_EQ(game.thereIsEnoughPlayers(), false);
 }
 
