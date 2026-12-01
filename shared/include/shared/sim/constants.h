@@ -9,7 +9,7 @@ namespace shared::sim {
 /// Fixed simulation timestep (seconds) driving GameSim::step() at 60 Hz.
 static constexpr float FIXED_DT = 1.0f / 60.0f;
 /// Capacity of the fixed-size bullet pool shared by player/enemy/boss shots.
-static constexpr BulletCount MAX_BULLETS = 64;
+static constexpr BulletCount MAX_BULLETS = 256;
 /// Score awarded to a player for each enemy or boss hit they land.
 static constexpr int POINTS_PER_HIT = 10;
 

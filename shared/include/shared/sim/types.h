@@ -45,7 +45,7 @@ enum class PvPGamePhase : uint8_t { PLAYERS_ENTRANCE, PLAYERS_FIGHT, END };
 enum class PvPGameTeamOutcome { PLAYING, WON, LOST, DREW };
 
 enum class BulletType : uint8_t { ENEMY, PLAYER };
-using BulletCount = uint8_t;
+using BulletCount = uint16_t;
 using BulletId = uint32_t;
 
 using PlayerId = uint32_t;
