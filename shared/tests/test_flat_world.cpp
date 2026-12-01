@@ -96,7 +96,7 @@ TEST(flat_boss_spread_outer_shots_reach_the_bottom_corners) {
   const auto from = FlatWorld::BOSS_ENTRANCE.trajectory.end;
 
   std::array<mathlib::Vec3f, 5> directions{};
-  FlatWorld::bossBulletsSpreadDirections(from, directions);
+  FlatWorld::bossBulletsSpreadDirections(from, from, directions);
 
   // Where a shot from `from` along `d` crosses the field's bottom edge.
   const auto xAtBottom = [&](const mathlib::Vec3f &d) {
@@ -109,6 +109,23 @@ TEST(flat_boss_spread_outer_shots_reach_the_bottom_corners) {
 
   CHECK_NEAR(std::min(first, last), field.min.x, TOLERANCE);
   CHECK_NEAR(std::max(first, last), field.max.x, TOLERANCE);
+}
+
+/// Flat's fan covers the field's bottom edge whoever it's aimed at (L47 added
+/// the aim point for Rail's aimed circle).
+TEST(flat_boss_spread_ignores_the_aim) {
+  const auto from = FlatWorld::BOSS_ENTRANCE.trajectory.end;
+  const auto field = FlatWorld::FIELD_BOUNDS;
+
+  std::array<mathlib::Vec3f, 7> atLeft{};
+  std::array<mathlib::Vec3f, 7> atRight{};
+  FlatWorld::bossBulletsSpreadDirections(from, {field.min.x, 0.0f, field.min.z}, atLeft);
+  FlatWorld::bossBulletsSpreadDirections(from, {field.max.x, 0.0f, field.min.z}, atRight);
+
+  for (std::size_t i = 0; i < atLeft.size(); ++i) {
+    CHECK_NEAR(atLeft[i].x, atRight[i].x, TOLERANCE);
+    CHECK_NEAR(atLeft[i].z, atRight[i].z, TOLERANCE);
+  }
 }
 
 // --- Formation motion ---------------------------------------------------------

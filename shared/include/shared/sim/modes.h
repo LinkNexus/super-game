@@ -272,7 +272,7 @@ public:
 
       boss_.step(
           W::bossBulletsSpreadDirections,
-          W::moveBoss(boss_motion_, boss_.position, dt),
+          W::moveBoss(boss_motion_, boss_.position, boss_.current_phase, dt),
           playersPositions,
           dt,
           bullets_pool_
@@ -632,5 +632,7 @@ public:
 
 using FlatCoop = CoopGameSim<FlatWorld>;
 using FlatPvP = PvPGameSim<FlatWorld>;
+using RailCoop = CoopGameSim<RailWorld>;
+using RailPvP = PvPGameSim<RailWorld>;
 using GameSim = std::variant<FlatCoop, FlatPvP>;
 } // namespace shared::sim

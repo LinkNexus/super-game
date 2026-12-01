@@ -22,7 +22,9 @@ enum class BossPattern {
 /// Full internal boss state, owned by GameSim. Health/bullet counts scale
 /// with player count (see init()) so co-op stays challenging.
 struct BossSimState {
-  using BulletsSpreadFn = void (*)(mathlib::Vec3f from, std::span<mathlib::Vec3f> out);
+  using BulletsSpreadFn = void (*)(
+      const mathlib::Vec3f &from, const mathlib::Vec3f &aim, std::span<mathlib::Vec3f> out
+  );
 
   mathlib::Vec3f position;
   BossHealth health;
@@ -43,6 +45,8 @@ struct BossSimState {
   BulletCount spread_shot_bullets_count;
 
   LinearEntrance entrance;
+
+  std::size_t next_target;
 
   static constexpr auto SIZE = mathlib::Vec3f{100, 100, 87};
 

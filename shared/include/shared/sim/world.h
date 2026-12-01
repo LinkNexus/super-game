@@ -79,15 +79,17 @@ concept EnemyConstraints = requires(
 
 template <class W>
 concept BossConstraints = requires(
-    mathlib::Vec3f &bossPosition,
+    const mathlib::Vec3f &bossPosition,
+    const mathlib::Vec3f &aim,
     const mathlib::Vec3f &dimensions,
+    uint8_t phase,
     std::span<mathlib::Vec3f> outBullets,
     typename W::BossMotion &motion,
     float dt
 ) {
   { W::BOSS_ENTRANCE } -> std::convertible_to<LinearEntrance>;
-  { W::bossBulletsSpreadDirections(bossPosition, outBullets) } -> std::same_as<void>;
-  { W::moveBoss(motion, bossPosition, dt) } -> std::same_as<mathlib::Vec3f>;
+  { W::bossBulletsSpreadDirections(bossPosition, aim, outBullets) } -> std::same_as<void>;
+  { W::moveBoss(motion, bossPosition, phase, dt) } -> std::same_as<mathlib::Vec3f>;
 };
 
 template <class W>
@@ -179,7 +181,9 @@ struct FlatWorld {
                     : mathlib::Vec3f(motion.direction * FormationMotion::CYCLE_SPEED * dt, 0, 0);
   }
 
-  static void bossBulletsSpreadDirections(mathlib::Vec3f from, std::span<mathlib::Vec3f> out) {
+  static void bossBulletsSpreadDirections(
+      const mathlib::Vec3f &from, const mathlib::Vec3f &, std::span<mathlib::Vec3f> out
+  ) {
     constexpr auto bottomLeft = FIELD_BOUNDS.min;
     constexpr auto bottomRight =
         mathlib::Vec3f{FIELD_BOUNDS.max.x, FIELD_BOUNDS.min.y, FIELD_BOUNDS.min.z};
@@ -200,7 +204,8 @@ struct FlatWorld {
     }
   }
 
-  static mathlib::Vec3f moveBoss(BossMotion &motion, const mathlib::Vec3f &position, float dt) {
+  static mathlib::Vec3f
+  moveBoss(BossMotion &motion, const mathlib::Vec3f &position, uint8_t, float dt) {
     std::optional<mathlib::Vec3f> overflow = std::nullopt;
 
     if (!BOSS_BOUNDS.containsPoint(position)) {
@@ -220,6 +225,14 @@ struct RailWorld {
 
     static constexpr auto CYCLE_SPEED = 200.0f;
     static constexpr auto APPROACH_SPEED = 30.0f;
+  };
+
+  struct BossMotion {
+    float angle{};
+
+    static constexpr auto RADIUS_X = 300.0f;
+    static constexpr auto RADIUS_Y = 150.0f;
+    static constexpr std::array ANGULAR_SPEEDS{1.0f, 1.4f, 1.8f};
   };
 
   static constexpr FormationShape FORMATION{
@@ -247,6 +260,14 @@ struct RailWorld {
     return FIELD_BOUNDS.flattenedToXY(playerEntrance(orientation).trajectory.end.z)
         .resizedBy({-PlayerSimState::SIZE.x, -PlayerSimState::SIZE.y, 0});
   }
+
+  static constexpr auto BOSS_ENTRANCE = LinearEntrance{
+      .trajectory = mathlib::LineSegment3f::fromStartAndDirection(
+          {FIELD_BOUNDS.center().x, FIELD_BOUNDS.center().y, FIELD_BOUNDS.max.z + 30.0f},
+          {0, 0, -180.0f}
+      ),
+      .speed = 70.0f
+  };
 
   static constexpr LinearEntrance playerEntrance(float orientation) {
     return playerEntranceImpl(FIELD_BOUNDS, {0.5f, 0.5f}, orientation);
@@ -279,6 +300,43 @@ struct RailWorld {
                           0,
                           -FormationMotion::APPROACH_SPEED * dt
                       );
+  }
+
+  static mathlib::Vec3f
+  moveBoss(BossMotion &motion, const mathlib::Vec3f &, uint8_t phase, float dt) {
+    motion.angle += BossMotion::ANGULAR_SPEEDS[phase - 1] * dt;
+
+    const auto twoPi = 2.0f * std::numbers::pi_v<float>;
+    if (motion.angle > twoPi)
+      motion.angle -= twoPi;
+
+    return BOSS_ENTRANCE.trajectory.end + mathlib::Vec3f(
+                                              BossMotion::RADIUS_X * std::sin(motion.angle),
+                                              BossMotion::RADIUS_Y * std::sin(2 * motion.angle),
+                                              0
+                                          );
+  }
+
+  static constexpr auto BOSS_SPREAD_RADIUS = PlayerSimState::SIZE.x * 3;
+
+  static void bossBulletsSpreadDirections(
+      const mathlib::Vec3f &from, const mathlib::Vec3f &aim, std::span<mathlib::Vec3f> out
+  ) {
+    const auto bulletCount = out.size();
+
+    for (std::size_t i = 0; i < bulletCount; ++i) {
+      mathlib::Vec3f target;
+
+      if (bulletCount == 1)
+        target = aim;
+      else {
+        const auto r = BOSS_SPREAD_RADIUS * std::sqrt((float)i / (bulletCount - 1));
+        const auto phi = i * std::numbers::pi_v<float> * (3 - std::sqrt(5.0f));
+        target = aim + mathlib::Vec3f(r * std::cos(phi), r * std::sin(phi), 0);
+      }
+
+      out[i] = (target - from).normalize();
+    }
   }
 };
 

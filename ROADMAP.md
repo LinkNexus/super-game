@@ -12,20 +12,20 @@ entries appear here as one-line stubs so the numbering stays readable.
 
 ---
 
-## Where things stand — 2026-11-30 (run on branch `l45-rail`)
+## Where things stand — 2026-12-01 (run on branch `l47`)
 
-**Last run: L45 — Rail's formation. Done; PR open.** `RailWorld` now meets `EnemyConstraints`
-(shape `{10, 4, 2}` with a staggered second layer, entrance from beyond the far end, a steady
-approach plus the sweep). All four suites pass; a Flat round was played, unchanged. Also: Flat's
-formation motion is now tested (a shared helper had briefly made Flat sink every tick). Full
-record in the [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline).
+**Last run: L47 — Rail's boss. Done; PR open.** `RailWorld` is now a whole `World`: the boss
+enters from beyond the far end, flies a figure-eight that speeds up per phase, and fires an
+aimed circle spread that cycles through the living players. `RailCoop` plays a whole match
+headless; `MAX_BULLETS` is 256 (`BulletCount` became `uint16_t`). All four suites pass; a Flat
+round was played, unchanged. Also closes L42 (no cone helper was needed). Full record in the
+[archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline).
 
-**Next run: L47 (Rail's boss).** Its spread is decided (an aimed circle of target points, the
-sunflower spread). Still to design: the figure-eight `BossMotion`/`moveBoss`, the boss entrance
-from far `z`, and the bullet pool size for the deep corridor. With the boss in place, `RailWorld`
-meets the whole `World` concept, so `RailCoop` can join the `GameSim` variant (nothing renders
-it before L48). PvP gameplay with L84 comes later; L33's open question stays a small decision
-for any run.
+**Next run: L48 (the 3D renderer, web).** The sim side of Rail is complete; what's left is
+seeing it. It brings the `GameSim` variant entry (`RailCoop`) and choosing the world per match,
+then tuning by play: the boss's ω/A/B and spread radius, and enemy fire (up to 40 shooters on
+Rail vs. Flat's 10). L46's last check (the `y` extents) is easiest to do once Rail is visible.
+PvP gameplay with L84 comes later; L33's open question stays a small decision for any run.
 
 **Decided (2026-11-10), still standing:** the game and its C++ come first, Phase 7 (the
 leaderboard) waits until after Phase 6, and `client/` stays and is ported through sim changes.
@@ -370,7 +370,7 @@ All tasks below are Levy's.
 
 | # | Task | Notes |
 |---|------|-------|
-| L42 | **`Vec3D` primitives in `shared/`** | **Mostly done by the `vendor/mathlib` switch:** `mathlib::Vec3f` exists (incl. `rotatedAroundAxis`). **Left:** only a cone-spread helper for L47, if mathlib doesn't cover it. The 3D box landed (`Cuboidf`/`OrientedCuboidf` with `intersects`, used by L43). *Original entry:* Add a 3D vector type alongside the existing `Vec2D` (`math_utils.h`), generalizing the angle/rotation math already built for the boss's spread-shot fan (`Vec2D::rotated`, `angle_between`, `dot_product` — L21) to 3D (e.g. spreading a bullet volley across a cone instead of a 2D arc). |
+| L42 | ✅ `Vec3D` primitives in `shared/` | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L43 | ✅ Migrate sim positions `Vec2D` → `Vec3D` (with `World`/`Flat`) | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L85 | ✅ Sim origin at the field's centre, field split from screen | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L86 | ✅ Bullet ids; only active bullets on the wire | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
@@ -379,7 +379,7 @@ All tasks below are Levy's.
 | L88 | ✅ The formation's shape as data (Flat only) | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L45 | ✅ World/enemy Z-advance ("the rail") | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L46 | **3D collision (AABB → 3D bounding box)** | **Mostly done by L43:** every hitbox is a `mathlib::Cuboidf` and the sim's one test is `mathlib::intersects`. **Hitbox size decided (2026-11-26):** the player keeps `HITBOX_SCALE = 0.92` on the full 40 (36.8 wide), up from the old 18.4 (Levy). **Left:** check the `y` extents once Rail gives entities height (bullets 4 × 4 × 12), and the capsule fallback if Rail speeds ever tunnel. *Original entry:* Generalize the hitbox constants (currently a single `SIZE` per entity, e.g. `PlayerSimState::SIZE`) to width/height/depth, and extend the AABB collision check used throughout `GameSim` to 3 axes. |
-| L47 | **Boss spread-shot fan in 3D** | **Spread decided (2026-11-30).** Rail gets its own `bossBulletsSpreadDirections`; the boss's code stays (it already takes directions from the world through `BulletsSpreadFn`). **Aim at points, not angles:** like Flat's fan (which aims at the field's bottom corners), pick N target points on the player's plane (the plane at the player's `z`) and use `normalize(target − from)`. That gives the cone without building it from rotations (mathlib has no cone helper; none needed), and "the shots reach where they should" stays a plain geometric test. **Aimed at a player (option 2 of 3):** the points form a **circle** centred on a player's position, radius a few ship widths (first guess, tune at L48), so the player must move to escape. Covering the whole plane was rejected: 10–16 bullets of 4 × 4 over 1000 × 600 are nearly harmless; alternating whole-plane and aimed volleys by phase stays a later idea. Needs an aim point in the hook: `BulletsSpreadFn(from, aim, out)`; Flat ignores it. The boss already receives `playersPositions` (successive shots aim per player); in coop the aimed player cycles volley by volley. **Circle, not ellipse or rectangle:** every way out of the circle is equally long (a rectangle's corners are √2 further than its sides) and the outer shots leave the boss at one angle off the aim line, so it reads as a cone; the plane's 1000 × 600 shape only mattered for covering the whole plane. Widening the circle into an ellipse (harder sideways dodging) is one change if wanted later. **Spreading N points (10, 12, 14, 16):** the sunflower (golden-angle) spiral, even for any N: for shot `k`, `r = R·√((k + 0.5) / N)`, angle `k · π(3 − √5)`. A ring (every shot on the rim) would leave a still player unhit. Shots aimed past the plane's edge just leave `BULLET_BOUNDS`. *Original entry:* The existing angle-fan bullet pattern (L21) generalizes from a 2D arc to a 3D cone using the new `Vec3D` rotation math from L42. |
+| L47 | ✅ Boss spread-shot fan in 3D (Rail's boss) | [archive](ROADMAP-ARCHIVE.md#phase-6--3d-migration-on-rails-corridor-shooter-no-deadline) |
 | L48 | **Third-person 3D camera + rendering (web)** | Web-side, not `client/` (see the Platform note above): a trailing third-person camera and billboards/simple 3D models rendered via the web frontend's 3D stack — most likely WebGPU. Biggest learning curve of this phase either way; the specific API changed (was raylib's `Camera3D`/mesh/lighting surface) but the goal of gaining real 3D rendering experience didn't. |
 
 ---

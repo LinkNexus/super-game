@@ -22,6 +22,8 @@ void shared::sim::BossSimState::init(LinearEntrance entrance, PlayerCount player
 
   phase2_shooting_cooldown = PHASE2_SHOOTING_COOLDOWN;
   phase2_bullets_shot = 0;
+
+  next_target = 0;
 }
 
 void shared::sim::BossSimState::spawnBullets(
@@ -39,7 +41,18 @@ void shared::sim::BossSimState::spawnBullets(
 
     auto out = std::span(bulletsDirections).first(spread_shot_bullets_count);
 
-    spreadFn(bulletSpawnPosition, out);
+    std::optional<mathlib::Vec3f> aim;
+    for (std::size_t step = 0; step < MAX_PLAYERS_COOP && !aim; ++step) {
+      const auto idx = (next_target + step) % MAX_PLAYERS_COOP;
+      if (playersPositions[idx]) {
+        aim = playersPositions[idx];
+        next_target = idx + 1;
+      }
+    }
+
+    if (!aim)
+      break;
+    spreadFn(bulletSpawnPosition, aim.value(), out);
 
     std::size_t next = 0;
     for (const auto &dir : out) {
