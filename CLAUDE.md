@@ -40,11 +40,11 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
   `helpers.h`, `wire.h` and `rnd_generator.h` sit at the top level (namespace `shared`).
   - `sim/` (namespace `shared::sim`) — `modes.h` holds `CoopGameSim<W>` and `PvPGameSim<W>`
     (separate types, not a mode flag; `start<N>`/`step<N>` take the player count as a template
-    parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`).
+    parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`; `RailCoop` joins at L48).
     `world.h` holds the `World` concept and `FlatWorld`, the 2D world: field bounds (centred
     on the origin), entrances, movement rules, the formation's shape (`FORMATION`, a
-    `FormationShape` in `entities/enemies.h`) and the boss's fan, and `RailWorld` (the 3D world:
-    player and formation so far; its boss is L47). `entities/` has one `SimState` struct + update logic per
+    `FormationShape` in `entities/enemies.h`) and the boss's fan, and `RailWorld` (the 3D world, a
+    whole `World` since L47; `RailCoop` runs headless, its renderer is L48). `entities/` has one `SimState` struct + update logic per
     entity (`player`, `bullets` — a pool that stamps each bullet with an id, `enemies`, `boss`); they take values from the world, never the
     world itself, and never cross the wire.
   - `sim/messages.h` — the trimmed wire structs (`PlayerInput`, game states, lobby updates,
