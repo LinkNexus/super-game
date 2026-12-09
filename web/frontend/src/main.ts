@@ -1,6 +1,6 @@
 import { loadAssets } from "./scripts/assets";
 import { loadAudio, playSfx, setMusicVolume } from "./scripts/audio";
-import { appModule } from "./scripts/constants";
+import { appModule, sim } from "./scripts/constants";
 import {
   assertNeverForScreen,
   enterFullscreenOnTouch,
@@ -20,32 +20,28 @@ import {
   OnlineSession,
   type OnlineSessionConfig,
 } from "./scripts/session";
-import type { Config, GameScreen, GameType } from "./scripts/types";
+import type { Config, GameScreen, GameType, GameWorld } from "./scripts/types";
 import { hideEndScreen, showEndScreen } from "./scripts/ui/end-screen";
-import {
-  clearScreen,
-  drawCoopGame,
-  drawPvPGame,
-} from "./scripts/ui/game-renderer";
-import { clearHud, updateHud } from "./scripts/ui/hud";
+import { clearHud, showGodModeBadge, updateHud } from "./scripts/ui/hud";
 import { hideLobby, showLobby } from "./scripts/ui/lobby";
-import {
-  hideMenu,
-  type MenuItem,
-  type MenuPage,
-  showMenu,
-} from "./scripts/ui/menu";
+import { hideMenu, type MenuPage, showMenu } from "./scripts/ui/menu";
 import { spawnEnemyExplosion, updateParticles } from "./scripts/ui/particles";
+import { initFlatRenderer } from "./scripts/ui/renderers/flat-renderer";
+import { initRailRenderer } from "./scripts/ui/renderers/rail-renderer";
 import { drawStars, updateStars } from "./scripts/ui/stars";
 import { showToast } from "./scripts/ui/toast";
 import "./styles/game-ui.css";
 import "./styles/game.css";
+
+const flatRenderer = initFlatRenderer();
+const railRenderer = await initRailRenderer();
 
 const MAX_DELTA = 0.1;
 let acc = 0;
 let last = performance.now();
 
 let screen: GameScreen;
+const layout = document.getElementById("layout")!;
 
 const backToMenu = () => {
   screen = { kind: "menu" };
@@ -104,8 +100,8 @@ const numberOfPlayersOnThisMachinePage = (
   })),
   back: () =>
     config.kind === "coop"
-      ? showMenu(modePage("online"))
-      : showMenu(pvpPage("online")),
+      ? showMenu(modePage("online", config.world))
+      : showMenu(pvpPage("online", config.world)),
 });
 
 const pausePage = (
@@ -142,7 +138,7 @@ const pausePage = (
   doNotShowBackButton: true,
 });
 
-const coopPage: MenuPage = {
+const coopPage = (gameWorld: GameWorld): MenuPage => ({
   title: "Fighting the invasion",
   items: Array.from({
     length: isTouchOnly()
@@ -157,12 +153,13 @@ const coopPage: MenuPage = {
       startLocalMatch({
         kind: "coop",
         playerCount: i + 1,
+        world: gameWorld,
       }),
   })),
   back: () => showMenu(mainPage),
-};
+});
 
-const pvpPage = (gameType: GameType): MenuPage => {
+const pvpPage = (gameType: GameType, gameWorld: GameWorld): MenuPage => {
   const buildMatchUps = (): [number, number][] => {
     const matchUps: [number, number][] = [];
 
@@ -192,6 +189,7 @@ const pvpPage = (gameType: GameType): MenuPage => {
           kind: "pvp",
           teamCount: m[0],
           teamSize: m[1],
+          world: gameWorld,
         };
 
         if (gameType === "online") {
@@ -208,17 +206,17 @@ const pvpPage = (gameType: GameType): MenuPage => {
   };
 };
 
-const modePage = (gameType: GameType): MenuPage => ({
+const modePage = (gameType: GameType, gameWorld: GameWorld): MenuPage => ({
   title: "Select mode",
-  items: () => {
-    const commonMenu: MenuItem = {
+  items: [
+    {
       label: "Single/Coop against enemies",
       action: () => {
-        if (gameType === "local") showMenu(coopPage);
+        if (gameType === "local") showMenu(coopPage(gameWorld));
         else
           showMenu(
             numberOfPlayersOnThisMachinePage(
-              { kind: "coop" },
+              { kind: "coop", world: gameWorld },
               isTouchOnly()
                 ? 1
                 : Math.min(
@@ -228,34 +226,67 @@ const modePage = (gameType: GameType): MenuPage => ({
             ),
           );
       },
-    };
-
-    return gameType === "local" && isTouchOnly()
-      ? [commonMenu]
-      : [
-          commonMenu,
-          {
-            label: "PvP against other players",
-            action: () => showMenu(pvpPage(gameType)),
-          },
-        ];
-  },
+    },
+    {
+      label: "PvP against other players",
+      action: () => showMenu(pvpPage(gameType, gameWorld)),
+    },
+  ],
   back: () => showMenu(mainPage),
 });
+
+const gameTypePage = (gameWorld: GameWorld) => ({
+  title: "Select the game type",
+  items: [
+    {
+      label: "Play locally",
+      action: () => {
+        if (isTouchOnly()) {
+          startLocalMatch({
+            kind: "coop",
+            playerCount: 1,
+            world: gameWorld,
+          });
+        } else {
+          showMenu(modePage("local", gameWorld));
+        }
+      },
+    },
+    {
+      label: "Play online",
+      action: () => showMenu(modePage("online", gameWorld)),
+    },
+  ],
+  back: () => showMenu(mainPage),
+});
+
+const no3DPage: MenuPage = {
+  title: "3D gameplay is not supported",
+  subtitle:
+    "This browser can't run our 3D renderer. Try a recent version of Chrome, Edge or Safari, or play in 2D mode instead.",
+  error: true,
+  items: [
+    {
+      label: "Play in 2D mode",
+      action: () => showMenu(gameTypePage("flat")),
+    },
+  ],
+  back: () => showMenu(mainPage),
+};
 
 const mainPage: MenuPage = {
   title: "SUPER GAME",
   hero: true,
-  items: [
-    {
-      label: "Play local",
-      action: () => showMenu(modePage("local")),
+  items: Object.entries({
+    "2D - Flat-Style Gameplay": "flat",
+    "3D - Rail-Style Gameplay": "rail",
+  } as const).map((e) => ({
+    label: e[0],
+    action: () => {
+      if (e[1] === "rail" && railRenderer === null) showMenu(no3DPage);
+      else showMenu(gameTypePage(e[1]));
     },
-    {
-      label: "Play online",
-      action: () => showMenu(modePage("online")),
-    },
-  ],
+  })),
 };
 
 function step(now: number) {
@@ -306,32 +337,30 @@ function restart(session: GameSession) {
 }
 
 function draw() {
-  document.getElementById("layout")!.dataset.screen = screen.kind;
-
-  clearScreen();
+  layout.dataset.screen = screen.kind;
 
   if (screen.kind === "playing" || screen.kind === "pause") {
     const { state: gs, session } = screen.match;
 
     if (!gs) return;
 
+    const gameType = session instanceof LocalSession ? "local" : "online";
     const myIds = session.getPlayerIds();
 
-    switch (gs.mode) {
-      case "coop":
-        drawCoopGame(gs.state, myIds);
+    switch (session.getConfig().world) {
+      case "flat":
+        flatRenderer.draw(gameType, gs, myIds);
         break;
 
-      case "pvp":
-        drawPvPGame(
-          gs.state,
-          myIds,
-          session instanceof LocalSession ? "local" : "online",
-        );
+      case "rail":
+        railRenderer?.draw(gameType, gs, myIds);
         break;
     }
 
     updateHud(gs, myIds);
+    showGodModeBadge(
+      import.meta.env.DEV && gameType === "local" && sim.godMode,
+    );
   }
 }
 
@@ -344,7 +373,21 @@ function handleInputs() {
           match: screen.match,
         };
         showMenu(pausePage(screen));
+      } else if (
+        import.meta.env.DEV &&
+        screen.match.session instanceof LocalSession
+      ) {
+        if (keysPressed.has("F4")) {
+          sim.godMode = !sim.godMode;
+        } else if (keysPressed.has("F1")) {
+          sim.debugKillAllEnemies();
+        } else if (keysPressed.has("F2")) {
+          sim.debugSetBossHealthFraction(0.74);
+        } else if (keysPressed.has("F3")) {
+          sim.debugSetBossHealthFraction(0.49);
+        }
       }
+
       break;
 
     case "lobby":
@@ -364,6 +407,7 @@ function update() {
   switch (screen.kind) {
     case "playing": {
       const { session } = screen.match;
+      layout.dataset.world = session.getConfig().world;
       setGameHasKeyboard(true);
       const state = session.step(
         pollPlayerInputsInGame(session.getPlayerIds()),

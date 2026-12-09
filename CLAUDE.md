@@ -40,11 +40,11 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
   `helpers.h`, `wire.h` and `rnd_generator.h` sit at the top level (namespace `shared`).
   - `sim/` (namespace `shared::sim`) — `modes.h` holds `CoopGameSim<W>` and `PvPGameSim<W>`
     (separate types, not a mode flag; `start<N>`/`step<N>` take the player count as a template
-    parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`; `RailCoop` joins at L48).
+    parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`, `RailCoop`, `RailPvP`; the server still only creates Flat ones).
     `world.h` holds the `World` concept and `FlatWorld`, the 2D world: field bounds (centred
     on the origin), entrances, movement rules, the formation's shape (`FORMATION`, a
     `FormationShape` in `entities/enemies.h`) and the boss's fan, and `RailWorld` (the 3D world, a
-    whole `World` since L47; `RailCoop` runs headless, its renderer is L48). `entities/` has one `SimState` struct + update logic per
+    whole `World` since L47, playable locally on the web since L48). `entities/` has one `SimState` struct + update logic per
     entity (`player`, `bullets` — a pool that stamps each bullet with an id, `enemies`, `boss`); they take values from the world, never the
     world itself, and never cross the wire.
   - `sim/messages.h` — the trimmed wire structs (`PlayerInput`, game states, lobby updates,
@@ -62,8 +62,10 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
   and ported through sim changes, though the web client is the main one. Render-only entities,
   `GameScreen` enum in `client/include/types.h`, local or online `Session`.
 - **`web/`** — `web/wasm/` exposes the sim to JS through Embind (`WebSim`, JSON across the
-  boundary, plus world helpers like `FlatWorld.formationSlot` for the renderer);
-  `web/frontend/` is TypeScript + Vite (rendering, input incl. touch, audio, menus).
+  boundary, plus world helpers like `FlatWorld`/`RailWorld.formationSlot` for the renderers,
+  and dev-only debug hooks, L90); `web/frontend/` is TypeScript + Vite (rendering, input incl.
+  touch, audio, menus). Two renderers in `scripts/ui/renderers/`: `flat-renderer.ts` (canvas 2D)
+  and `rail-renderer.ts` (raw WebGPU, WGSL in `shader.wgsl`), on two stacked canvases.
   Deployed as Docker images behind Caddy by `.github/workflows/ci.yml`.
 
 ### Design conventions worth preserving

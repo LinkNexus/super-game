@@ -2,7 +2,9 @@ import type { GAME_TYPES } from "./constants";
 import type { GameState } from "./messages";
 import type { GameSession, OnlineSession } from "./session";
 
-export type Config = { playerCount: number } & (
+export type GameWorld = "flat" | "rail";
+
+export type Config = { playerCount: number; world: GameWorld } & (
   | {
       kind: "coop";
     }

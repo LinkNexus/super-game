@@ -56,6 +56,9 @@ export type MenuPage = {
   doNotShowBackButton?: boolean;
   /// Only the main menu's title flickers like a neon sign.
   hero?: boolean;
+  /// Drawn in red: something can't be done (e.g. no WebGPU for 3D). Put the
+  /// explanation in `subtitle`.
+  error?: boolean;
 };
 
 const overlay = document.getElementById("menu-overlay")!;
@@ -70,6 +73,7 @@ export function showMenu(page: MenuPage) {
   titleEl.textContent = page.title;
   subtitleEl.textContent = page.subtitle ?? "";
   card.classList.toggle("hero", page.hero ?? false);
+  card.classList.toggle("error", page.error ?? false);
 
   const items = typeof page.items === "function" ? page.items() : page.items;
   const buttons = (

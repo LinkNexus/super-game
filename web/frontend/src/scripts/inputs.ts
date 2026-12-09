@@ -30,6 +30,8 @@ const TOUCH_KEYS = {
   left: "ArrowLeft",
   right: "ArrowRight",
   shoot: "Space",
+  up: "ArrowUp",
+  down: "ArrowDown",
 } as const;
 
 const fingers = new Map<number, HTMLElement | null>();

@@ -305,6 +305,27 @@ public:
 
     setGameState(state);
   }
+
+  void debugKillAllEnemies() {
+    for (auto &enemy : enemies_pool_.enemies) {
+      enemy.alive = false;
+    }
+  }
+
+  void debugSetBossHealthFraction(float f) {
+    if (boss_.active) {
+      boss_.health = static_cast<uint32_t>(boss_.max_health * f);
+    }
+  }
+
+  void debugRefillLives() {
+    if (phase_ != CoopGamePhase::WON && phase_ != CoopGamePhase::GAME_OVER) {
+      for (auto &player : players_) {
+        if (player)
+          player->lives = INITIAL_PLAYER_LIVES;
+      }
+    }
+  }
 };
 
 using PvPGameTeamRosters =
@@ -634,5 +655,5 @@ using FlatCoop = CoopGameSim<FlatWorld>;
 using FlatPvP = PvPGameSim<FlatWorld>;
 using RailCoop = CoopGameSim<RailWorld>;
 using RailPvP = PvPGameSim<RailWorld>;
-using GameSim = std::variant<FlatCoop, FlatPvP>;
+using GameSim = std::variant<FlatCoop, FlatPvP, RailCoop, RailPvP>;
 } // namespace shared::sim

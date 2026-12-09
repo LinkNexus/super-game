@@ -126,6 +126,13 @@ export function updateHud(gs: GameState, myIds: PlayerIds) {
   global.update(gs);
 }
 
+const godModeBadge = document.getElementById("god-mode-badge")!;
+
+/// Dev builds only (L90): the badge tells you lives are being refilled.
+export function showGodModeBadge(on: boolean) {
+  if (godModeBadge.hidden === on) godModeBadge.hidden = !on;
+}
+
 export function clearHud() {
   for (const hud of players.values()) hud.remove();
 

@@ -1,12 +1,14 @@
 /// Tests for `RailWorld` without a sim: the player's steering in the x-y plane
 /// at a fixed z (L44), the formation's shape, entrance and motion (L45), and
 /// the boss's entrance, figure-eight and aimed spread (L47), plus one whole
-/// `RailCoop` match run headless.
+/// `RailCoop` match run headless, and that match held in the `GameSim` variant
+/// the server and wasm visit (L48a).
 /// Values are checked by how they relate, not by the exact numbers, which stay
 /// tunable until L48 shows them.
 
 #include <testing/testing.hpp>
 
+#include "shared/helpers.h"
 #include "shared/sim/constants.h"
 #include "shared/sim/entities/boss.h"
 #include "shared/sim/entities/bullets.h"
@@ -23,6 +25,8 @@
 #include <mathlib.hpp>
 #include <numbers>
 #include <optional>
+#include <type_traits>
+#include <variant>
 #include <vector>
 
 using namespace shared::sim;
@@ -508,6 +512,45 @@ TEST(rail_coop_runs_a_match_to_its_end) {
   REQUIRE(fightStartZ.has_value());
   CHECK(lowestZ < *fightStartZ); // the formation closed in
   CHECK(static_cast<CoopGamePhase>(state.phase) == CoopGamePhase::GAME_OVER);
+}
+
+// --- In the GameSim variant (L48a) -------------------------------------------
+
+/// Stepped through `std::visit` with a `<World W>` lambda, the way the server
+/// and `WebSim` do: the visit reaches the Rail alternative, not a Flat one.
+TEST(game_sim_holds_and_steps_a_rail_coop) {
+  GameSim sim;
+  auto &rail = sim.emplace<RailCoop>();
+  PlayerIds<2> ids{};
+  ids[0] = 1;
+  rail.start(ids);
+
+  CoopGameState state{};
+  const PlayerInputs<MAX_PLAYERS_COOP> idle{};
+  bool steppedRail = false;
+
+  std::visit(
+      shared::overloaded{
+          [&]<World W>(CoopGameSim<W> &s) {
+            s.step(state, idle, FIXED_DT);
+            steppedRail = std::is_same_v<W, RailWorld>;
+          },
+          [](auto &) {}
+      },
+      sim
+  );
+
+  CHECK(steppedRail);
+  CHECK(static_cast<CoopGamePhase>(state.phase) == CoopGamePhase::PLAYERS_ENTRANCE);
+  CHECK(state.players[0].has_value());
+}
+
+/// Flat's alternatives are still there, unchanged.
+TEST(game_sim_still_holds_flat_matches) {
+  GameSim sim;
+  CHECK(std::holds_alternative<FlatCoop>(sim)); // the default stays Flat coop
+  sim.emplace<FlatPvP>();
+  CHECK(std::holds_alternative<FlatPvP>(sim));
 }
 
 } // namespace
