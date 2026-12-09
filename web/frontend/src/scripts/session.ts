@@ -15,6 +15,7 @@ import type {
 import type { Config } from "./types";
 
 export abstract class GameSession {
+  abstract getConfig(): Config;
   abstract getPlayerIds(): PlayerIds;
   abstract step(inputs: PlayerInputs): GameState | null;
 }
@@ -29,11 +30,15 @@ export class LocalSession extends GameSession {
 
     switch (config.kind) {
       case "coop":
-        sim.startCoop2D(config.playerCount);
+        config.world === "rail"
+          ? sim.startCoop3D(config.playerCount)
+          : sim.startCoop2D(config.playerCount);
         break;
 
       case "pvp": {
-        sim.startPvP2D(config.teamCount, config.teamSize);
+        config.world === "rail"
+          ? sim.startPvP3D(config.teamCount, config.teamSize)
+          : sim.startPvP2D(config.teamCount, config.teamSize);
         break;
       }
     }

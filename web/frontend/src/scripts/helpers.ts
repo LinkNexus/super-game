@@ -1,5 +1,5 @@
 import type { Vec3 } from "@wasm/supergame-web-sim.mjs";
-import { appModule, canvasCtx, SCREEN_WIDTH } from "./constants";
+import { appModule, SCREEN_WIDTH } from "./constants";
 import type { GameScreen } from "./types";
 
 export function assertNeverForScreen(screen: GameScreen) {
@@ -8,10 +8,6 @@ export function assertNeverForScreen(screen: GameScreen) {
 
 export function stripFileExtension(filename: string): string {
   return filename.replace(/\.[^/.]+$/, "");
-}
-
-export function setFont(size: number) {
-  canvasCtx.font = `${size}px "PackMan"`;
 }
 
 export function countOptional<T>(arr: (T | null)[]): number {

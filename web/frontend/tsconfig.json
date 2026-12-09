@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext.Disposable"],
-    "types": ["vite/client", "node"],
+    "types": ["vite/client", "node", "@webgpu/types"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
@@ -15,7 +15,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@wasm/*": ["../../build/web/bin/*"]
+      "@wasm/*": ["../../build/web/bin/*"],
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

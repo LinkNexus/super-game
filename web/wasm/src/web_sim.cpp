@@ -15,6 +15,9 @@ using namespace shared::sim;
 static constexpr PlayerCount MAX_PLAYERS_ON_THIS_MACHINE = 2;
 
 class WebSim {
+public:
+  bool god_mode{false};
+
 private:
   GameSim sim_;
   GameState state_;
@@ -33,6 +36,8 @@ public:
           "Player count exceeds " + std::to_string(MAX_PLAYERS_ON_THIS_MACHINE)
       );
 
+    god_mode = false;
+
     player_ids_.fill(std::nullopt);
     auto &s = sim_.emplace<CoopGameSim<W>>();
 
@@ -46,6 +51,8 @@ public:
   }
 
   void startCoop2D(PlayerCount playerCount) { startCoop<FlatWorld>(playerCount); }
+
+  void startCoop3D(PlayerCount playerCount) { startCoop<RailWorld>(playerCount); }
 
   template <World W>
   void startPvP(PlayerCount teamCount, PlayerCount teamSize) {
@@ -63,6 +70,8 @@ public:
           "Total players exceeds " + std::to_string(MAX_PLAYERS_ON_THIS_MACHINE) +
           " (teamCount * teamSize = " + std::to_string(teamCount * teamSize) + ")"
       );
+
+    god_mode = false;
 
     player_ids_.fill(std::nullopt);
     auto &s = sim_.emplace<PvPGameSim<W>>();
@@ -88,6 +97,10 @@ public:
     startPvP<FlatWorld>(teamCount, teamSize);
   }
 
+  void startPvP3D(PlayerCount teamCount, PlayerCount teamSize) {
+    startPvP<RailWorld>(teamCount, teamSize);
+  }
+
   std::string step(std::string inputPayload) {
     auto inputs = shared::decode(inputPayload, shared::WireFormat::JSON)
                       .get<PlayerInputs<MAX_PLAYERS_ON_THIS_MACHINE>>();
@@ -96,7 +109,11 @@ public:
 
     std::visit(
         shared::overloaded{
-            [&inputs, &envelope]<World W>(CoopGameSim<W> &sim, CoopGameState &state) {
+            [&inputs, &envelope, this]<World W>(CoopGameSim<W> &sim, CoopGameState &state) {
+              if (god_mode) {
+                sim.debugRefillLives();
+              }
+
               sim.step(state, inputs, FIXED_DT);
               envelope = shared::encode(state, shared::WireFormat::JSON);
             },
@@ -114,6 +131,24 @@ public:
   }
 
   std::string getPlayerIds() const { return shared::encode(player_ids_, shared::WireFormat::JSON); }
+
+  void debugKillAllEnemies() {
+    std::visit(
+        shared::overloaded{
+            []<World W>(CoopGameSim<W> &sim) { sim.debugKillAllEnemies(); }, [](auto &) {}
+        },
+        sim_
+    );
+  }
+
+  void debugSetBossHealthFraction(float f) {
+    std::visit(
+        shared::overloaded{
+            [&f]<World W>(CoopGameSim<W> &sim) { sim.debugSetBossHealthFraction(f); }, [](auto &) {}
+        },
+        sim_
+    );
+  }
 };
 
 EMSCRIPTEN_BINDINGS(supergame) {
@@ -182,10 +217,20 @@ EMSCRIPTEN_BINDINGS(supergame) {
           "formationSlot", +[](std::size_t idx) { return FlatWorld::FORMATION.slot(idx); }
       );
 
+  emscripten::class_<RailWorld>("RailWorld")
+      .class_function(
+          "formationSlot", +[](std::size_t idx) { return RailWorld::FORMATION.slot(idx); }
+      );
+
   emscripten::class_<WebSim>("WebSim")
       .constructor<>()
       .function("startCoop2D", &WebSim::startCoop2D)
+      .function("startCoop3D", &WebSim::startCoop3D)
       .function("startPvP2D", &WebSim::startPvP2D)
+      .function("startPvP3D", &WebSim::startPvP3D)
       .function("step", &WebSim::step)
-      .function("getPlayerIds", &WebSim::getPlayerIds);
+      .function("getPlayerIds", &WebSim::getPlayerIds)
+      .property("godMode", &WebSim::god_mode)
+      .function("debugKillAllEnemies", &WebSim::debugKillAllEnemies)
+      .function("debugSetBossHealthFraction", &WebSim::debugSetBossHealthFraction);
 }

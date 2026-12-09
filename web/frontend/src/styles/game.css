@@ -32,9 +32,25 @@ body {
   box-sizing: border-box;
 
   &:not([data-screen="playing"]):not([data-screen="pause"]) .hud-side,
-  &:not([data-screen="playing"]):not([data-screen="pause"]) #hud-global {
+  &:not([data-screen="playing"]):not([data-screen="pause"]) #hud-global,
+  &:not([data-screen="playing"]):not([data-screen="pause"]) #god-mode-badge {
     visibility: hidden;
   }
+}
+
+/* Over the field's bottom-left corner, clear of the boss bar at the top. */
+#god-mode-badge {
+  position: absolute;
+  left: calc(var(--px) * 2);
+  bottom: calc(var(--px) * 2);
+  z-index: 2;
+  padding: var(--px) calc(var(--px) * 2);
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--neon-gold);
+  border: var(--px) solid var(--neon-gold);
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 
 #center {
@@ -47,14 +63,21 @@ body {
   position: relative;
 }
 
-#game {
-  display: block;
+#flat-game {
+  display: relative;
+  z-index: 1;
   /* From the viewport, not 100%: a %-wide canvas counts as ~0 in the auto column. */
   width: min(1000px, 100vw - 2 * 140px - 4 * 24px, (100vh - 120px) * 1.25);
-  aspect-ratio: 1000 / 800;
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.15),
     0 0 40px rgba(80, 120, 255, 0.15);
+}
+
+#rail-game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 #hud-global {
@@ -125,7 +148,7 @@ body {
   }
 
   /* The side panels sit below the field here, so they take no width. */
-  #game {
+  #flat-game {
     width: min(1000px, 100vw - 2 * 24px, (100vh - 120px) * 1.25);
   }
 }
@@ -185,6 +208,18 @@ body {
 
   &:empty {
     display: none;
+  }
+}
+
+/* An error page: the card's accent (border, glow, title) turns red and the
+   explanation is full-strength ink, so it reads as a message, not a caption. */
+.menu-card.error {
+  --accent: var(--neon-red);
+
+  & .menu-subtitle {
+    color: var(--ink);
+    max-width: 36ch;
+    margin-inline: auto;
   }
 }
 
@@ -617,7 +652,7 @@ body {
     position: relative;
   }
 
-  #game {
+  #flat-game {
     width: min(100dvh * 1.25,
         100vw - 2 * var(--side) - var(--edge-l) - var(--edge-r) - 4 * var(--px));
   }
@@ -678,8 +713,28 @@ body {
     grid-column: 1;
     grid-row: 3;
     justify-self: start;
-    display: flex;
-    gap: calc(var(--px) * 3);
+    display: grid;
+    grid-template-areas:
+      ".    up    ."
+      "left .     right"
+      ".    down  .";
+    gap: var(--px);
+
+    [data-button="left"] {
+      grid-area: left;
+    }
+
+    [data-button="right"] {
+      grid-area: right;
+    }
+
+    [data-button="up"] {
+      grid-area: up;
+    }
+
+    [data-button="down"] {
+      grid-area: down;
+    }
   }
 
   #touch-fire {
@@ -700,6 +755,14 @@ body {
   /* Controls only during a match; the pause menu has its own buttons. */
   #layout:not([data-screen="playing"]) :is(#touch-move, #touch-fire, #touch-pause) {
     display: none;
+  }
+
+  #layout:not([data-world="rail"]) #touch-move {
+    grid-template-areas: "left right";
+
+    :is([data-button="up"], [data-button="down"]) {
+      display: none;
+    }
   }
 
   #rotate-notice {

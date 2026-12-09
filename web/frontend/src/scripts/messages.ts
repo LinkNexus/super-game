@@ -23,6 +23,8 @@ export const Button = {
   LEFT: 1 << 0,
   RIGHT: 1 << 1,
   SHOOT: 1 << 2,
+  UP: 1 << 3,
+  DOWN: 1 << 4,
 } as const;
 
 /// shared::BulletType (sim/bullet_sim.h).

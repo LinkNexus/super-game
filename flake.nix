@@ -1,7 +1,7 @@
 {
   description = "supergame: native, Windows-cross and web (Emscripten) toolchains";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/8edc0c72e3a38faf5434e40d1f19431125fe4b30";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs = {
     self,

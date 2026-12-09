@@ -1,4 +1,3 @@
-import { canvasCtx } from "../constants";
 import type { EnemyType } from "../messages";
 
 type Particle = {
@@ -73,7 +72,7 @@ export function spawnEnemyExplosion(
   }
 }
 
-export function drawParticles() {
+export function drawParticles(ctx: CanvasRenderingContext2D) {
   for (const particle of particles) {
     if (particle.lifetime <= 0) continue;
 
@@ -84,13 +83,13 @@ export function drawParticles() {
     const color = `rgba(${particle.color}, ${ratio})`;
 
     if (particle.size <= 3) {
-      canvasCtx.beginPath();
-      canvasCtx.arc(particle.x, particle.y, particle.size, 0, 2 * Math.PI);
-      canvasCtx.fillStyle = color;
-      canvasCtx.fill();
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, 2 * Math.PI);
+      ctx.fillStyle = color;
+      ctx.fill();
     } else {
-      canvasCtx.fillStyle = color;
-      canvasCtx.fillRect(
+      ctx.fillStyle = color;
+      ctx.fillRect(
         particle.x - particle.size / 2,
         particle.y - particle.size / 2,
         particle.size,
