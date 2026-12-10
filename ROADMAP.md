@@ -14,7 +14,7 @@ entries appear here as one-line stubs so the numbering stays readable.
 
 ## Where things stand — 2026-12-10 (after the run on branch `l48c`)
 
-**Decided (2026-12-10): the project's end scope.** Levy will not do every entry. What's left before moving on to something else, in order: (1) **make Rail playable**, with gameplay of its own where it helps (L91's lock-on in coop); (2) **models** instead of boxes (L48c's look); (3) **split screen** for local Rail multiplayer (L92); (4) the remaining **cleanup**; (5) **online Rail** works (L89). Everything else stays in this file as ideas, not plans.
+**Decided (2026-12-10): the project's end scope.** Levy will not do every entry. What's left before moving on to something else, in order: (1) **make Rail playable**, with gameplay of its own where it helps (L91's lock-on in coop); (2) **models** instead of boxes (L48c's look); (3) **split screen** for local Rail multiplayer (L92); (4) the remaining **cleanup**; (5) **online Rail** works (L89). Everything else stays in this file, untouched, as ideas for a possible return to the project: not planned, never deleted.
 
 **Next run: make Rail playable.** Start with what L48d left open: an idle ship *above or below* the formation is still never hit while it advances (the rows span only `y` = ±60 of a 600-high field; the boss's aimed shots cover it in the boss phase only), and whether shots reach the boss outside its stop. Then L91.
 
