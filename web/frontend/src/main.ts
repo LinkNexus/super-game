@@ -374,6 +374,11 @@ function handleInputs() {
         };
         showMenu(pausePage(screen));
       } else if (
+        screen.match.session.getConfig().world === "rail" &&
+        keysPressed.has("F5")
+      ) {
+        railRenderer?.nextPoV();
+      } else if (
         import.meta.env.DEV &&
         screen.match.session instanceof LocalSession
       ) {
