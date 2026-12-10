@@ -13,8 +13,9 @@ keep it up to date as tasks complete; `ROADMAP-ARCHIVE.md` holds closed entries 
 Where it stands: one authoritative simulation (`shared/`) runs verbatim in a headless server, in
 the native raylib client's local mode, and in the browser via WebAssembly. Coop (1-4 players)
 and PvP (1v1/2v2) work both locally and online, and the web client is deployed with mobile
-touch controls. **Next: Phase 6, the 3D migration** (an on-rails corridor shooter, with 2D
-kept as a selectable mode). The leaderboard (Phase 7) comes after it.
+touch controls. **Now: Phase 6, the 3D migration** (an on-rails corridor shooter, with 2D
+kept as a selectable mode), up to the end scope in `ROADMAP.md` (2026-12-10): Rail playable, models,
+split screen, cleanup, online Rail. The leaderboard (Phase 7) is outside it.
 
 ## Build & run
 
