@@ -1,11 +1,13 @@
 import type { Vec3 } from "@wasm/supergame-web-sim.mjs";
 import { mat4 } from "wgpu-matrix";
 import { appModule, SCREEN_HEIGHT, SCREEN_WIDTH } from "@/scripts/constants";
-import type {
-  CoopGameState,
-  GameState,
-  PlayerIds,
-  PvPGameState,
+import {
+  BulletType,
+  type CoopGameState,
+  type GameState,
+  type PlayerIds,
+  type PlayerState,
+  type PvPGameState,
 } from "@/scripts/messages";
 import type { GameType } from "@/scripts/types";
 import { getPlayerColor, NORMALIZED_COLORS } from "./entities-colors";
@@ -17,23 +19,130 @@ const dpr = window.devicePixelRatio || 1;
 canvas.width = SCREEN_WIDTH * dpr;
 canvas.height = SCREEN_HEIGHT * dpr;
 
+type Impact = {
+  hit: Vec3;
+  t: number;
+  onCourse: boolean;
+};
+
+function predictImpacts(
+  state: CoopGameState,
+  prevState: CoopGameState | null,
+): Map<number, Impact> {
+  const livePlayers = state.players.filter(
+    (p): p is PlayerState => !!p && p.lives > 0,
+  );
+
+  const map = new Map<number, Impact>();
+
+  if (!prevState || livePlayers.length === 0) return map;
+
+  const prev = new Map(prevState.bullets.map((b) => [b.id, b.position]));
+
+  for (const b of state.bullets) {
+    if (b.type !== BulletType.ENEMY) continue;
+
+    const p0 = prev.get(b.id);
+    if (!p0) continue;
+
+    const d = {
+      x: b.position.x - p0.x,
+      y: b.position.y - p0.y,
+      z: b.position.z - p0.z,
+    };
+    if (d.z >= 0) continue;
+
+    const t = (livePlayers[0]!.position.z - b.position.z) / d.z;
+    if (t < 0) continue;
+
+    const hit = {
+      x: b.position.x + d.x * t,
+      y: b.position.y + d.y * t,
+      z: livePlayers[0]!.position.z,
+    };
+
+    map.set(b.id, {
+      hit,
+      t,
+      onCourse: livePlayers.some(
+        (p) =>
+          Math.abs(hit.x - p.position.x) <=
+            (appModule.SIM_PLAYER_SIZE.x + appModule.SIM_BULLET_SIZE.x) / 2 &&
+          Math.abs(hit.y - p.position.y) <=
+            (appModule.SIM_PLAYER_SIZE.y + appModule.SIM_BULLET_SIZE.y) / 2,
+      ),
+    });
+  }
+
+  return map;
+}
+
+function unitCubeVertices(): Array<number> {
+  const h = {
+    x: 0.5,
+    y: 0.5,
+    z: 0.5,
+  };
+
+  const faces = [
+    [0, 4, 6, 2], // -x
+    [1, 3, 7, 5], // +x
+    [0, 1, 5, 4], // -y
+    [2, 6, 7, 3], // +y
+    [0, 2, 3, 1], // -z
+    [4, 5, 7, 6], // +z
+  ];
+  const corners = [0, 1, 2, 0, 2, 3];
+
+  return faces.flatMap((face) =>
+    corners.flatMap((c) => {
+      const idx = face[c]!;
+      return [idx & 1 ? h.x : -h.x, idx & 2 ? h.y : -h.y, idx & 4 ? h.z : -h.z];
+    }),
+  );
+}
+
 class RailRenderer {
-  static FLOATS_PER_INSTANCE = 10; // position (3), size (3), color (4);
-  static MAX_INSTANCES = 512; // 4 players + 80 enemies + 1 boss + 256 bullets = 341 rounded up
+  private static FLOATS_PER_INSTANCE = 10; // position (3), size (3), color (4);
+  // 4 players + 80 enemies + 1 boss + 256 bullets + overlay (<= 4 aim lines + 256 markers) (total rounded up)
+  private static MAX_INSTANCES = 1024;
+
+  private static UNIT_CUBE_VERTICES = unitCubeVertices();
+  private static UNIT_CUBE_VERTEX_COUNT =
+    RailRenderer.UNIT_CUBE_VERTICES.length / 3; // (3d space);
+
+  private static CAMERA_EYE = [0, 80, -940 - 300];
+  private static CAMERA_TARGET = [0, 80, -940 + 800];
+
+  private static ALPHA_BLEND: GPUBlendState = {
+    color: {
+      srcFactor: "src-alpha",
+      dstFactor: "one-minus-src-alpha",
+    },
+    alpha: {
+      srcFactor: "one",
+      dstFactor: "one-minus-src-alpha",
+    },
+  };
 
   private device: GPUDevice;
   private context: GPUCanvasContext;
   private format: GPUTextureFormat;
 
+  private shaderModule: GPUShaderModule | null = null;
+  private bindGroupLayout: GPUBindGroupLayout | null = null;
+  private pipelineLayout: GPUPipelineLayout | null = null;
+
   private pipeline: GPURenderPipeline | null = null;
+  private overlayPipeline: GPURenderPipeline | null = null;
   private vertexBuffer: GPUBuffer | null = null;
   private cameraBuffer: GPUBuffer | null = null;
-  private bindGroup: GPUBindGroup | null = null;
+  private cameraBindGroup: GPUBindGroup | null = null;
 
   private depthTexture: GPUTexture | null = null;
   private depthView: GPUTextureView | null = null;
 
-  private instanceData: Float32Array | null = null;
+  private instanceData: Float32Array<ArrayBuffer> | null = null;
   private instanceBuffer: GPUBuffer | null = null;
 
   constructor(
@@ -53,10 +162,11 @@ class RailRenderer {
     });
 
     this.initInstanceData();
-
     this.initVertexBuffer();
+    this.initPipelineLayout();
     this.initPipeline();
     this.initCameraBuffer();
+    this.initDepthTexture();
   }
 
   private initInstanceData() {
@@ -69,14 +179,34 @@ class RailRenderer {
     });
   }
 
+  private initPipelineLayout() {
+    this.bindGroupLayout = this.device.createBindGroupLayout({
+      entries: [
+        {
+          binding: 0,
+          visibility: GPUShaderStage.VERTEX,
+          buffer: { type: "uniform" },
+        },
+      ],
+    });
+
+    this.pipelineLayout = this.device.createPipelineLayout({
+      bindGroupLayouts: [this.bindGroupLayout],
+    });
+
+    this.shaderModule = this.device.createShaderModule({
+      code: shaderSource,
+    });
+  }
+
   private initCameraBuffer() {
     this.cameraBuffer = this.device.createBuffer({
       size: 64,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    this.bindGroup = this.device.createBindGroup({
-      layout: this.pipeline!.getBindGroupLayout(0),
+    this.cameraBindGroup = this.device.createBindGroup({
+      layout: this.bindGroupLayout!,
       entries: [
         {
           binding: 0,
@@ -86,13 +216,9 @@ class RailRenderer {
         },
       ],
     });
-
-    this.resize();
   }
 
-  private resize() {
-    this.depthTexture?.destroy();
-
+  private initDepthTexture() {
     this.depthTexture = this.device.createTexture({
       size: [canvas.width, canvas.height, 1],
       format: "depth24plus",
@@ -103,25 +229,20 @@ class RailRenderer {
   }
 
   private initVertexBuffer() {
-    const vertices = RailRenderer.unitCubeVertices();
-
+    const vertexData = new Float32Array(RailRenderer.UNIT_CUBE_VERTICES);
     this.vertexBuffer = this.device.createBuffer({
-      size: vertices.byteLength,
+      size: vertexData.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
 
-    this.device.queue.writeBuffer(this.vertexBuffer, 0, vertices);
+    this.device.queue.writeBuffer(this.vertexBuffer, 0, vertexData);
   }
 
-  private initPipeline() {
-    const module = this.device.createShaderModule({
-      code: shaderSource,
-    });
-
-    this.pipeline = this.device.createRenderPipeline({
-      layout: "auto",
+  private createPipeline(overlay: boolean) {
+    return this.device.createRenderPipeline({
+      layout: this.pipelineLayout!,
       vertex: {
-        module,
+        module: this.shaderModule!,
         entryPoint: "vertex_main",
         buffers: [
           {
@@ -146,57 +267,37 @@ class RailRenderer {
         ],
       },
       fragment: {
-        module,
+        module: this.shaderModule!,
         entryPoint: "fragment_main",
-        targets: [{ format: this.format }],
+        targets: [
+          {
+            format: this.format,
+            blend: overlay ? RailRenderer.ALPHA_BLEND : undefined,
+          },
+        ],
       },
       primitive: {
         topology: "triangle-list",
       },
       depthStencil: {
         format: "depth24plus",
-        depthWriteEnabled: true,
+        depthWriteEnabled: !overlay,
         depthCompare: "less",
       },
     });
   }
 
-  private static unitCubeVertices() {
-    const h = {
-      x: 0.5,
-      y: 0.5,
-      z: 0.5,
-    };
-
-    const faces = [
-      [0, 4, 6, 2], // -x
-      [1, 3, 7, 5], // +x
-      [0, 1, 5, 4], // -y
-      [2, 6, 7, 3], // +y
-      [0, 2, 3, 1], // -z
-      [4, 5, 7, 6], // +z
-    ];
-    const corners = [0, 1, 2, 0, 2, 3];
-
-    return new Float32Array(
-      faces.flatMap((face) =>
-        corners.flatMap((c) => {
-          const idx = face[c]!;
-          return [
-            idx & 1 ? h.x : -h.x,
-            idx & 2 ? h.y : -h.y,
-            idx & 4 ? h.z : -h.z,
-          ];
-        }),
-      ),
-    );
+  private initPipeline() {
+    this.pipeline = this.createPipeline(false);
+    this.overlayPipeline = this.createPipeline(true);
   }
 
   private static getViewProj() {
-    const eye = [0, 80, -940 - 300];
-    const target = [0, 0, -940 + 800];
-
-    const viewMatrix = mat4.lookAt(eye, target, [0, 1, 0]);
+    const viewMatrix = mat4.lookAt(
+      RailRenderer.CAMERA_EYE,
+      RailRenderer.CAMERA_TARGET,
+      [0, 1, 0],
+    );
     const proj = mat4.perspective(
       (2 * Math.PI) / 5,
       canvas.width / canvas.height,
@@ -208,6 +309,10 @@ class RailRenderer {
   }
 
   private put(i: number, p: Vec3, s: Vec3, c: readonly number[]) {
+    if (i >= RailRenderer.MAX_INSTANCES) {
+      throw new Error("Overflow: too many instances for the renderer");
+    }
+
     const o = i * RailRenderer.FLOATS_PER_INSTANCE;
 
     this.instanceData![o + 0] = p.x;
@@ -226,7 +331,12 @@ class RailRenderer {
     return i + 1;
   }
 
-  draw(gameType: GameType, gs: GameState, playerIds: PlayerIds) {
+  draw(
+    gameType: GameType,
+    gs: GameState,
+    prevGs: GameState | null,
+    playerIds: PlayerIds,
+  ) {
     const encoder = this.device.createCommandEncoder();
 
     const renderPass = encoder.beginRenderPass({
@@ -252,39 +362,77 @@ class RailRenderer {
       new Float32Array(RailRenderer.getViewProj()),
     );
 
-    renderPass.setPipeline(this.pipeline!);
-    renderPass.setBindGroup(0, this.bindGroup!);
+    renderPass.setBindGroup(0, this.cameraBindGroup!);
     renderPass.setVertexBuffer(0, this.vertexBuffer!);
+    renderPass.setVertexBuffer(1, this.instanceBuffer!);
 
-    let count: number = 0;
+    let totalCount = 0;
 
+    // each draw sets its own pipeline; the bind group and buffers carry over
     switch (gs.mode) {
-      case "coop":
-        count = this.drawCoopGame(gs.state, playerIds);
+      case "coop": {
+        const impacts = predictImpacts(
+          gs.state,
+          (prevGs?.state ?? null) as CoopGameState | null,
+        );
+
+        const [entitiesCount, frontZ] = this.drawCoopGame(
+          gs.state,
+          playerIds,
+          impacts,
+        );
+        renderPass.setPipeline(this.pipeline!);
+        renderPass.draw(
+          RailRenderer.UNIT_CUBE_VERTEX_COUNT,
+          entitiesCount,
+          0,
+          0,
+        );
+
+        totalCount = this.drawCoopOverlays(
+          gs.state,
+          playerIds,
+          entitiesCount,
+          frontZ,
+          impacts,
+        );
+        renderPass.setPipeline(this.overlayPipeline!);
+        renderPass.draw(
+          RailRenderer.UNIT_CUBE_VERTEX_COUNT,
+          totalCount - entitiesCount,
+          0,
+          entitiesCount,
+        );
         break;
+      }
 
       case "pvp":
-        count = this.drawPvPGame(gameType, gs.state, playerIds);
+        totalCount = this.drawPvPGame(gameType, gs.state, playerIds);
+        renderPass.setPipeline(this.pipeline!);
+        renderPass.draw(RailRenderer.UNIT_CUBE_VERTEX_COUNT, totalCount, 0, 0);
         break;
     }
 
+    // Always executed before the draw calls so it is not a problem of writing it after them
     this.device.queue.writeBuffer(
       this.instanceBuffer!,
       0,
-      new Float32Array(this.instanceData!),
+      this.instanceData!,
       0,
-      count * RailRenderer.FLOATS_PER_INSTANCE,
+      totalCount * RailRenderer.FLOATS_PER_INSTANCE,
     );
-    renderPass.setVertexBuffer(1, this.instanceBuffer!);
-
-    renderPass.draw(36, count);
 
     renderPass.end();
     this.device.queue.submit([encoder.finish()]);
   }
 
-  private drawCoopGame(state: CoopGameState, playerIds: PlayerIds) {
+  private drawCoopGame(
+    state: CoopGameState,
+    playerIds: PlayerIds,
+    impacts: Map<number, Impact>,
+  ) {
     let count: number = 0;
+    let frontZ = Infinity;
 
     for (let i = 0; i < state.players.length; ++i) {
       const player = state.players[i];
@@ -300,11 +448,15 @@ class RailRenderer {
     }
 
     for (const bullet of state.bullets) {
+      const color = impacts.get(bullet.id)?.onCourse
+        ? [1, 0, 0, 1]
+        : NORMALIZED_COLORS.bullet;
+
       count = this.put(
         count,
         bullet.position,
         appModule.SIM_BULLET_SIZE,
-        NORMALIZED_COLORS.bullet,
+        color,
       );
     }
 
@@ -318,6 +470,8 @@ class RailRenderer {
         z: state.enemies_offset.z + position.z,
       };
 
+      frontZ = Math.min(frontZ, realPos.z - appModule.SIM_ENEMY_SIZE.z / 2);
+
       count = this.put(
         count,
         realPos,
@@ -327,11 +481,78 @@ class RailRenderer {
     }
 
     if (state.boss.active) {
+      frontZ = Math.min(
+        frontZ,
+        state.boss.position.z - appModule.SIM_BOSS_SIZE.z / 2,
+      );
+
       count = this.put(
         count,
         state.boss.position,
         appModule.SIM_BOSS_SIZE,
         NORMALIZED_COLORS.boss,
+      );
+    }
+
+    return [count, frontZ] as const;
+  }
+
+  private drawCoopOverlays(
+    state: CoopGameState,
+    playerIds: PlayerIds,
+    startCount: number,
+    frontZ: number,
+    impacts: Map<number, Impact>,
+  ) {
+    let count = startCount;
+    let alivePlayer: PlayerState | null = null;
+
+    for (let i = 0; i < state.players.length; ++i) {
+      const player = state.players[i];
+      if (!player || player.lives < 1) continue;
+
+      if (!alivePlayer) alivePlayer = player;
+      const startZ = player.position.z + appModule.SIM_PLAYER_SIZE.z / 2;
+      const length = frontZ - startZ;
+
+      if (!Number.isFinite(length) || length <= 0) continue;
+
+      const color = getPlayerColor(
+        NORMALIZED_COLORS,
+        player.id,
+        i,
+        playerIds,
+        false,
+      );
+      const lineColor = [color[0], color[1], color[2], 0.4];
+
+      count = this.put(
+        count,
+        {
+          x: player.position.x,
+          y: player.position.y,
+          z: startZ + length / 2,
+        },
+        {
+          x: 2,
+          y: 2,
+          z: length,
+        },
+        lineColor,
+      );
+    }
+
+    for (const { hit, t, onCourse } of impacts.values()) {
+      const alpha = Math.min(Math.max(1 - t / 60, 0.2), 0.8);
+      count = this.put(
+        count,
+        hit,
+        {
+          x: 3 * appModule.SIM_BULLET_SIZE.x,
+          y: 3 * appModule.SIM_BULLET_SIZE.y,
+          z: 1,
+        },
+        onCourse ? [1, 0, 0, 1] : [1, 0, 0, alpha * 0.5],
       );
     }
 
