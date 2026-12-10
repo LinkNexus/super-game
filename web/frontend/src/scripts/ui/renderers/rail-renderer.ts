@@ -161,7 +161,7 @@ class RailRenderer {
   private static CAMERA_DISTANCE = 600;
   private static CAMERA_TARGET = {
     x: 0,
-    y: 0,
+    y: 150,
     z: appModule.SIM_PLAYER_RAIL_PLANE_Z + 200,
   };
 
