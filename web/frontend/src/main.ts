@@ -340,7 +340,7 @@ function draw() {
   layout.dataset.screen = screen.kind;
 
   if (screen.kind === "playing" || screen.kind === "pause") {
-    const { state: gs, session } = screen.match;
+    const { state: gs, prevState: prevGs, session } = screen.match;
 
     if (!gs) return;
 
@@ -353,7 +353,7 @@ function draw() {
         break;
 
       case "rail":
-        railRenderer?.draw(gameType, gs, myIds);
+        railRenderer?.draw(gameType, gs, prevGs, myIds);
         break;
     }
 
@@ -415,6 +415,7 @@ function update() {
 
       if (!state) break;
 
+      screen.match.prevState = screen.match.state;
       screen.match.state = state;
 
       executeEventsOnStateChange();
@@ -441,8 +442,6 @@ function update() {
 
         break;
       }
-
-      screen.match.prevState = screen.match.state;
 
       break;
     }
