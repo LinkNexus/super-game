@@ -102,6 +102,49 @@ function unitCubeVertices(): Array<number> {
   );
 }
 
+class Camera {
+  private yaw: number;
+  private pitch: number;
+
+  private distance: number;
+  private target: Vec3;
+
+  constructor(
+    [yaw, pitch]: readonly [number, number],
+    distance: number,
+    target: Vec3,
+  ) {
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.distance = distance;
+    this.target = target;
+  }
+
+  switchPoV([yaw, pitch]: readonly [number, number]) {
+    this.yaw = yaw;
+    this.pitch = pitch;
+  }
+
+  getViewProjection() {
+    const eye = [
+      this.target.x - this.distance * Math.cos(this.pitch) * Math.sin(this.yaw),
+      this.target.y + this.distance * Math.sin(this.pitch),
+      this.target.z - this.distance * Math.cos(this.pitch) * Math.cos(this.yaw),
+    ];
+
+    const viewMatrix = mat4.lookAt(eye, Object.values(this.target), [0, 1, 0]);
+
+    const proj = mat4.perspective(
+      (2 * Math.PI) / 5,
+      canvas.width / canvas.height,
+      10,
+      4000,
+    );
+
+    return mat4.multiply(proj, viewMatrix);
+  }
+}
+
 class RailRenderer {
   private static FLOATS_PER_INSTANCE = 10; // position (3), size (3), color (4);
   // 4 players + 80 enemies + 1 boss + 256 bullets + overlay (<= 4 aim lines + 256 markers) (total rounded up)
@@ -111,8 +154,16 @@ class RailRenderer {
   private static UNIT_CUBE_VERTEX_COUNT =
     RailRenderer.UNIT_CUBE_VERTICES.length / 3; // (3d space);
 
-  private static CAMERA_EYE = [0, 80, -940 - 300];
-  private static CAMERA_TARGET = [0, 80, -940 + 800];
+  private static POVs = [
+    [0.45, 0.25],
+    [0, 0.05],
+  ] as const;
+  private static CAMERA_DISTANCE = 600;
+  private static CAMERA_TARGET = {
+    x: 0,
+    y: 0,
+    z: appModule.SIM_PLAYER_RAIL_PLANE_Z + 200,
+  };
 
   private static ALPHA_BLEND: GPUBlendState = {
     color: {
@@ -136,6 +187,9 @@ class RailRenderer {
   private pipeline: GPURenderPipeline | null = null;
   private overlayPipeline: GPURenderPipeline | null = null;
   private vertexBuffer: GPUBuffer | null = null;
+
+  private camera: Camera;
+  private povIdx: number = 0;
   private cameraBuffer: GPUBuffer | null = null;
   private cameraBindGroup: GPUBindGroup | null = null;
 
@@ -154,6 +208,12 @@ class RailRenderer {
     this.device.lost.then((info) => console.error("WebGPU device lost:", info));
     this.context = context;
     this.format = format;
+
+    this.camera = new Camera(
+      RailRenderer.POVs[this.povIdx]!,
+      RailRenderer.CAMERA_DISTANCE,
+      RailRenderer.CAMERA_TARGET,
+    );
 
     context.configure({
       device,
@@ -292,22 +352,6 @@ class RailRenderer {
     this.overlayPipeline = this.createPipeline(true);
   }
 
-  private static getViewProj() {
-    const viewMatrix = mat4.lookAt(
-      RailRenderer.CAMERA_EYE,
-      RailRenderer.CAMERA_TARGET,
-      [0, 1, 0],
-    );
-    const proj = mat4.perspective(
-      (2 * Math.PI) / 5,
-      canvas.width / canvas.height,
-      10,
-      4000,
-    );
-
-    return mat4.multiply(proj, viewMatrix);
-  }
-
   private put(i: number, p: Vec3, s: Vec3, c: readonly number[]) {
     if (i >= RailRenderer.MAX_INSTANCES) {
       throw new Error("Overflow: too many instances for the renderer");
@@ -359,7 +403,7 @@ class RailRenderer {
     this.device.queue.writeBuffer(
       this.cameraBuffer!,
       0,
-      new Float32Array(RailRenderer.getViewProj()),
+      new Float32Array(this.camera.getViewProjection()),
     );
 
     renderPass.setBindGroup(0, this.cameraBindGroup!);
@@ -449,7 +493,7 @@ class RailRenderer {
 
     for (const bullet of state.bullets) {
       const color = impacts.get(bullet.id)?.onCourse
-        ? [1, 0, 0, 1]
+        ? NORMALIZED_COLORS.danger()
         : NORMALIZED_COLORS.bullet;
 
       count = this.put(
@@ -552,7 +596,7 @@ class RailRenderer {
           y: 3 * appModule.SIM_BULLET_SIZE.y,
           z: 1,
         },
-        onCourse ? [1, 0, 0, 1] : [1, 0, 0, alpha * 0.5],
+        onCourse ? NORMALIZED_COLORS.danger(alpha) : [1, 1, 1, alpha * 0.5],
       );
     }
 
@@ -607,6 +651,11 @@ class RailRenderer {
     }
 
     return count;
+  }
+
+  nextPoV() {
+    this.povIdx = (this.povIdx + 1) % RailRenderer.POVs.length;
+    this.camera.switchPoV(RailRenderer.POVs[this.povIdx]!);
   }
 }
 

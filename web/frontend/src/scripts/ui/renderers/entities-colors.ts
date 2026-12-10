@@ -58,7 +58,7 @@ export const NORMALIZED_COLORS = {
     main: toNormalizedRGBA(COLORS.players.main),
     allies: COLORS.players.allies.map(toNormalizedRGBA),
   },
-  danger: (alpha: number) => [1, 0, 0, alpha] as RGBA,
+  danger: (alpha: number = 1) => [1, 0, 0, alpha] as RGBA,
 } as const;
 
 export function getPlayerColor<T>(
