@@ -224,27 +224,27 @@ struct RailWorld {
     EnemyDirection direction{1};
 
     static constexpr auto CYCLE_SPEED = 200.0f;
-    static constexpr auto APPROACH_SPEED = 30.0f;
+    static constexpr auto APPROACH_SPEED = 18.0f;
   };
 
   struct BossMotion {
     float angle{};
+    float frozenFor{};
 
     static constexpr auto RADIUS_X = 300.0f;
     static constexpr auto RADIUS_Y = 150.0f;
-    static constexpr std::array ANGULAR_SPEEDS{1.0f, 1.4f, 1.8f};
+    static constexpr std::array ANGULAR_SPEEDS{0.75f, 0.9f, 1.2f};
+    static constexpr auto FREEZE_TIME = 5.0f;
   };
 
   static constexpr FormationShape FORMATION{
-      .counts = {10, 4, 2},
+      .counts = {5, 4, 4},
       .pitch = EnemiesPoolSimState::PITCH,
-      .stagger = {EnemiesPoolSimState::PITCH.x / 2, -EnemiesPoolSimState::PITCH.y / 2, 0.0f}
   };
 
   static constexpr auto FIELD_WIDTH = 1000.0f;
-
   static constexpr auto FIELD_HEIGHT = 600.0f;
-  static constexpr auto FIELD_DEPTH = 2000.0f;
+  static constexpr auto FIELD_DEPTH = 1200.0f;
 
   static constexpr mathlib::Cuboidf FIELD_BOUNDS = mathlib::Cuboidf::fromCenterAndSize(
       mathlib::Vec3f::zero(), FIELD_WIDTH, FIELD_HEIGHT, FIELD_DEPTH
@@ -304,17 +304,25 @@ struct RailWorld {
 
   static mathlib::Vec3f
   moveBoss(BossMotion &motion, const mathlib::Vec3f &, uint8_t phase, float dt) {
+    if (motion.frozenFor > 0.0f) {
+      motion.frozenFor -= dt;
+      return BOSS_ENTRANCE.trajectory.end;
+    }
+
     motion.angle += BossMotion::ANGULAR_SPEEDS[phase - 1] * dt;
 
     const auto twoPi = 2.0f * std::numbers::pi_v<float>;
-    if (motion.angle > twoPi)
-      motion.angle -= twoPi;
+    if (motion.angle > twoPi) {
+      motion.angle = 0.0f; // restart exactly at the centre: no jump when the freeze ends
+      motion.frozenFor = BossMotion::FREEZE_TIME;
+    }
 
-    return BOSS_ENTRANCE.trajectory.end + mathlib::Vec3f(
-                                              BossMotion::RADIUS_X * std::sin(motion.angle),
-                                              BossMotion::RADIUS_Y * std::sin(2 * motion.angle),
-                                              0
-                                          );
+    const auto initialPos = BOSS_ENTRANCE.trajectory.end;
+    return initialPos + mathlib::Vec3f(
+                            BossMotion::RADIUS_X * std::sin(motion.angle),
+                            BossMotion::RADIUS_Y * std::sin(2 * motion.angle),
+                            0
+                        );
   }
 
   static constexpr auto BOSS_SPREAD_RADIUS = PlayerSimState::SIZE.x * 3;

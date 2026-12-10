@@ -184,28 +184,31 @@ TEST(rail_steering_never_moves_along_z) {
 
 // --- Formation: shape (L45) --------------------------------------------------
 
-/// A wall facing the player: 10 columns, 4 rows in height, 2 layers deep.
-TEST(rail_formation_is_a_wall_in_two_layers) {
+/// A wall facing the player: 5 columns, 4 rows in height, 4 layers deep
+/// (L48d: half the columns, so half the shooters, of the first {10, 4, 2}).
+TEST(rail_formation_is_a_wall_in_four_layers) {
   const auto &counts = RailWorld::FORMATION.counts;
 
-  CHECK_EQ(counts.x, EnemyCount{10});
+  CHECK_EQ(counts.x, EnemyCount{5});
   CHECK_EQ(counts.y, EnemyCount{4});
-  CHECK_EQ(counts.z, EnemyCount{2});
+  CHECK_EQ(counts.z, EnemyCount{4});
 }
 
-/// Every enemy of the second layer sits half a pitch off the one in front of
-/// it in both x and y, so it shows through a gap instead of hiding behind.
-TEST(rail_second_layer_sits_in_the_gaps_of_the_first) {
+/// No stagger (L48d): every enemy sits right behind the one in front of it,
+/// one pitch further away.
+TEST(rail_layers_line_up_behind_each_other) {
   const auto &shape = RailWorld::FORMATION;
 
-  for (EnemyCount iy = 0; iy < shape.counts.y; ++iy) {
-    for (EnemyCount ix = 0; ix < shape.counts.x; ++ix) {
-      const auto first = shape.slot(shape.index(ix, iy, 0));
-      const auto second = shape.slot(shape.index(ix, iy, 1));
+  for (EnemyCount iz = 1; iz < shape.counts.z; ++iz) {
+    for (EnemyCount iy = 0; iy < shape.counts.y; ++iy) {
+      for (EnemyCount ix = 0; ix < shape.counts.x; ++ix) {
+        const auto front = shape.slot(shape.index(ix, iy, iz - 1));
+        const auto behind = shape.slot(shape.index(ix, iy, iz));
 
-      CHECK_NEAR(std::abs(second.x - first.x), shape.pitch.x / 2.0f, TOLERANCE);
-      CHECK_NEAR(std::abs(second.y - first.y), shape.pitch.y / 2.0f, TOLERANCE);
-      CHECK(second.z < first.z);
+        CHECK_NEAR(behind.x, front.x, TOLERANCE);
+        CHECK_NEAR(behind.y, front.y, TOLERANCE);
+        CHECK_NEAR(front.z - behind.z, shape.pitch.z, TOLERANCE);
+      }
     }
   }
 }
@@ -400,6 +403,41 @@ TEST(rail_boss_moves_faster_in_later_phases) {
 
   CHECK(travelled(2) > travelled(1));
   CHECK(travelled(3) > travelled(2));
+}
+
+/// After each full loop the boss stops at the centre for FREEZE_TIME (L48d),
+/// once per loop and not on arrival, then carries on without a jump.
+TEST(rail_boss_freezes_at_the_centre_after_each_loop) {
+  const auto centre = RailWorld::BOSS_ENTRANCE.trajectory.end;
+  constexpr auto twoPi = 2.0f * std::numbers::pi_v<float>;
+  constexpr auto Rx = RailWorld::BossMotion::RADIUS_X;
+  constexpr auto Ry = RailWorld::BossMotion::RADIUS_Y;
+
+  for (std::uint8_t phase = 1; phase <= BossSimState::PHASES_COUNT; ++phase) {
+    const auto omega = RailWorld::BossMotion::ANGULAR_SPEEDS[phase - 1];
+    const auto loop = twoPi / omega;
+    const auto path = bossPath(phase, loop + RailWorld::BossMotion::FREEZE_TIME + 1.0f);
+
+    // The longest run of ticks spent exactly at the centre.
+    std::size_t runStart = 0, runLength = 0;
+    for (std::size_t i = 0, start = 0, length = 0; i < path.size(); ++i) {
+      if ((path[i] - centre).length() < TOLERANCE) {
+        if (length++ == 0) start = i;
+        if (length > runLength) runStart = start, runLength = length;
+      } else {
+        length = 0;
+      }
+    }
+
+    const auto ticks = [](float seconds) { return static_cast<float>(seconds / DT); };
+    CHECK_NEAR(static_cast<float>(runLength), ticks(RailWorld::BossMotion::FREEZE_TIME), 2.0f);
+    CHECK_NEAR(static_cast<float>(runStart), ticks(loop), 2.0f);
+
+    // No tick moves further than the curve's top speed allows: no jump on release.
+    const auto maxStep = omega * std::sqrt(Rx * Rx + 4.0f * Ry * Ry) * DT * 1.05f;
+    for (std::size_t i = 1; i < path.size(); ++i)
+      CHECK((path[i] - path[i - 1]).length() <= maxStep);
+  }
 }
 
 // --- Boss: aimed spread (L47) ------------------------------------------------
