@@ -239,7 +239,8 @@ struct RailWorld {
 
   static constexpr FormationShape FORMATION{
       .counts = {5, 4, 4},
-      .pitch = EnemiesPoolSimState::PITCH,
+      // rows a ship's height apart: no height between them is safe from straight shots
+      .pitch = {EnemiesPoolSimState::PITCH.x, PlayerSimState::SIZE.y, EnemiesPoolSimState::PITCH.z},
   };
 
   static constexpr auto FIELD_WIDTH = 1000.0f;

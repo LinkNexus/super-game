@@ -213,6 +213,12 @@ TEST(rail_layers_line_up_behind_each_other) {
   }
 }
 
+/// Shots fly straight along -z from each row, so rows further apart than a
+/// ship plus a bullet are tall leave a band where an idle ship is never hit.
+TEST(rail_formation_rows_leave_no_safe_height_between_them) {
+  CHECK(RailWorld::FORMATION.pitch.y < PlayerSimState::SIZE.y + BulletSimState::SIZE.y);
+}
+
 // --- Formation: entrance (L45) -----------------------------------------------
 
 // One line along x: the active count is always a multiple (L88's rounding).
