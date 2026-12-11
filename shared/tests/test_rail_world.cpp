@@ -1,6 +1,7 @@
 /// Tests for `RailWorld` without a sim: the player's steering in the x-y plane
 /// at a fixed z (L44), the formation's shape, entrance and motion (L45), and
-/// the boss's entrance, figure-eight and aimed spread (L47), plus one whole
+/// the rows' spacing (L48d), the boss's entrance, figure-eight and aimed
+/// spread (L47), the players' homing shots (L91), plus one whole
 /// `RailCoop` match run headless, and that match held in the `GameSim` variant
 /// the server and wasm visit (L48a).
 /// Values are checked by how they relate, not by the exact numbers, which stay
@@ -213,10 +214,17 @@ TEST(rail_layers_line_up_behind_each_other) {
   }
 }
 
-/// Shots fly straight along -z from each row, so rows further apart than a
-/// ship plus a bullet are tall leave a band where an idle ship is never hit.
-TEST(rail_formation_rows_leave_no_safe_height_between_them) {
-  CHECK(RailWorld::FORMATION.pitch.y < PlayerSimState::SIZE.y + BulletSimState::SIZE.y);
+// Shots fly straight both ways, so wherever a ship's shot can hit an enemy,
+// that enemy's shot can hit the ship: a ship at least as big as an enemy can't
+// score from a spot safe from its fire (L48d). Hiding only stalls.
+static_assert(PlayerSimState::SIZE.x >= EnemySimState::SIZE.x);
+static_assert(PlayerSimState::SIZE.y >= EnemySimState::SIZE.y);
+
+/// Rows further apart than a ship plus a bullet are tall leave a band between
+/// their lines of fire to dodge into (L48d). It's safe, but nothing can be hit
+/// from there (see the static_asserts above).
+TEST(rail_formation_rows_leave_room_to_dodge_between_them) {
+  CHECK(RailWorld::FORMATION.pitch.y > PlayerSimState::SIZE.y + BulletSimState::SIZE.y);
 }
 
 // --- Formation: entrance (L45) -----------------------------------------------
@@ -411,38 +419,24 @@ TEST(rail_boss_moves_faster_in_later_phases) {
   CHECK(travelled(3) > travelled(2));
 }
 
-/// After each full loop the boss stops at the centre for FREEZE_TIME (L48d),
-/// once per loop and not on arrival, then carries on without a jump.
-TEST(rail_boss_freezes_at_the_centre_after_each_loop) {
-  const auto centre = RailWorld::BOSS_ENTRANCE.trajectory.end;
+/// The boss flies its loops without stopping (L91: homing replaced L48d's
+/// stop at the centre) and without a jump where the angle wraps at the end
+/// of each loop: no tick moves further than the curve's top speed allows.
+TEST(rail_boss_flies_its_loops_without_stopping_or_jumping) {
   constexpr auto twoPi = 2.0f * std::numbers::pi_v<float>;
   constexpr auto Rx = RailWorld::BossMotion::RADIUS_X;
   constexpr auto Ry = RailWorld::BossMotion::RADIUS_Y;
 
   for (std::uint8_t phase = 1; phase <= BossSimState::PHASES_COUNT; ++phase) {
     const auto omega = RailWorld::BossMotion::ANGULAR_SPEEDS[phase - 1];
-    const auto loop = twoPi / omega;
-    const auto path = bossPath(phase, loop + RailWorld::BossMotion::FREEZE_TIME + 1.0f);
+    const auto path = bossPath(phase, 2.0f * twoPi / omega + 1.0f); // past two wraps
 
-    // The longest run of ticks spent exactly at the centre.
-    std::size_t runStart = 0, runLength = 0;
-    for (std::size_t i = 0, start = 0, length = 0; i < path.size(); ++i) {
-      if ((path[i] - centre).length() < TOLERANCE) {
-        if (length++ == 0) start = i;
-        if (length > runLength) runStart = start, runLength = length;
-      } else {
-        length = 0;
-      }
-    }
-
-    const auto ticks = [](float seconds) { return static_cast<float>(seconds / DT); };
-    CHECK_NEAR(static_cast<float>(runLength), ticks(RailWorld::BossMotion::FREEZE_TIME), 2.0f);
-    CHECK_NEAR(static_cast<float>(runStart), ticks(loop), 2.0f);
-
-    // No tick moves further than the curve's top speed allows: no jump on release.
     const auto maxStep = omega * std::sqrt(Rx * Rx + 4.0f * Ry * Ry) * DT * 1.05f;
-    for (std::size_t i = 1; i < path.size(); ++i)
-      CHECK((path[i] - path[i - 1]).length() <= maxStep);
+    for (std::size_t i = 1; i < path.size(); ++i) {
+      const auto step = (path[i] - path[i - 1]).length();
+      CHECK(step > TOLERANCE);
+      CHECK(step <= maxStep);
+    }
   }
 }
 
@@ -505,6 +499,14 @@ TEST(rail_boss_spread_is_a_circle_around_the_aim_full_roster) {
 TEST(rail_boss_spread_radius_is_a_few_ship_widths) {
   CHECK(RailWorld::BOSS_SPREAD_RADIUS > PlayerSimState::SIZE.x);
   CHECK(RailWorld::BOSS_SPREAD_RADIUS < 5.0f * PlayerSimState::SIZE.x);
+}
+
+// --- Player shots (L91) ------------------------------------------------------
+
+/// In the boss phase the players' shots home in on the boss; how hard is a
+/// tuning value, checked by the match tests in test_debug_hooks.cpp.
+TEST(rail_player_shots_turn) {
+  CHECK(RailWorld::PLAYER_BULLET_TURN_RATE > 0.0f);
 }
 
 // --- Bullet pool (L47) -------------------------------------------------------

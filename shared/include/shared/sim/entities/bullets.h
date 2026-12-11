@@ -20,6 +20,7 @@ struct BulletSimState {
 
   [[nodiscard]]
   mathlib::Cuboidf getHitBox() const;
+  void steerTowards(const mathlib::Vec3f &target, float maxAngle);
 };
 
 struct BulletsPool {
@@ -37,6 +38,7 @@ struct BulletsPool {
       std::optional<PlayerId> owner = std::nullopt,
       std::optional<std::size_t> slot = std::nullopt
   );
+  void steerPlayerBullets(const mathlib::Vec3f &target, float maxAngle);
 };
 
 } // namespace shared::sim

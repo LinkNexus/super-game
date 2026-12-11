@@ -1,4 +1,5 @@
 add_executable(supergame-shared-tests
+    test_bullets.cpp
     test_coop_sim.cpp
     test_debug_hooks.cpp
     test_flat_world.cpp

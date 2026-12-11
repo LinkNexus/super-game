@@ -275,8 +275,10 @@ public:
           W::moveBoss(boss_motion_, boss_.position, boss_.current_phase, dt),
           playersPositions,
           dt,
-          bullets_pool_
+          bullets_pool_,
+          W::BOSS_BULLETS_SPEED
       );
+      bullets_pool_.steerPlayerBullets(boss_.position, W::PLAYER_BULLET_TURN_RATE * dt);
       bullets_pool_.step(W::BULLET_BOUNDS, dt);
 
       checkCollisions();

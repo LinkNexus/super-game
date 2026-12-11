@@ -155,8 +155,8 @@ class RailRenderer {
     RailRenderer.UNIT_CUBE_VERTICES.length / 3; // (3d space);
 
   private static POVs = [
-    [0.45, 0.25],
     [0, 0.05],
+    [0.45, 0.25],
   ] as const;
   private static CAMERA_DISTANCE = 600;
   private static CAMERA_TARGET = {

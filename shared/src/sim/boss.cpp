@@ -30,7 +30,8 @@ void shared::sim::BossSimState::spawnBullets(
     BossSimState::BulletsSpreadFn spreadFn,
     float dt,
     const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
-    BulletsPool &bulletsPool
+    BulletsPool &bulletsPool,
+    float bulletsSpeed
 ) {
   mathlib::Vec3f bulletSpawnPosition =
       position + -mathlib::Vec3f::unitZ().scaleBy(BossSimState::SIZE / 2);
@@ -62,7 +63,7 @@ void shared::sim::BossSimState::spawnBullets(
         break;
 
       bulletsPool.spawn(
-          bulletSpawnPosition, dir.scaledBy(BULLETS_SPEED), BulletType::ENEMY, std::nullopt, next++
+          bulletSpawnPosition, dir.scaledBy(bulletsSpeed), BulletType::ENEMY, std::nullopt, next++
       );
     }
 
@@ -81,7 +82,7 @@ void shared::sim::BossSimState::spawnBullets(
 
         bulletsPool.spawn(
             bulletSpawnPosition,
-            (p.value() - position).normalized().scaledBy(BULLETS_SPEED),
+            (p.value() - position).normalized().scaledBy(bulletsSpeed),
             BulletType::ENEMY
         );
       }
@@ -106,7 +107,8 @@ void shared::sim::BossSimState::step(
     const mathlib::Vec3f &newPosition,
     const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
     float dt,
-    BulletsPool &bulletsPool
+    BulletsPool &bulletsPool,
+    float bulletsSpeed
 ) {
   position = newPosition;
 
@@ -118,7 +120,7 @@ void shared::sim::BossSimState::step(
   if (pattern_switching_cooldown > 0) {
     pattern_switching_cooldown -= dt;
   } else
-    spawnBullets(spreadFn, dt, playersPositions, bulletsPool);
+    spawnBullets(spreadFn, dt, playersPositions, bulletsPool, bulletsSpeed);
 }
 
 void shared::sim::BossSimState::stepEntrance(float dt) {
