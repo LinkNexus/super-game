@@ -53,8 +53,6 @@ struct BossSimState {
   /// Base health for a single player; scaled by player count in init().
   static constexpr BossHealth INITIAL_LP = 100;
 
-  static constexpr auto BULLETS_SPEED = BulletSimState::SPEED * 1.5f;
-
   static constexpr BulletCount MAX_SPREAD_SHOT_BULLETS = 16;
   static constexpr BulletCount SUCCESSIVE_SHOTS_BULLETS = 12;
 
@@ -76,7 +74,8 @@ struct BossSimState {
       BossSimState::BulletsSpreadFn spreadFn,
       float dt,
       const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
-      BulletsPool &bulletsPool
+      BulletsPool &bulletsPool,
+      float bulletsSpeed
   );
 
   /// Resets the boss for a new fight, scaling health and bullet counts by
@@ -90,7 +89,8 @@ struct BossSimState {
       const mathlib::Vec3f &newPosition,
       const std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> &playersPositions,
       float dt,
-      BulletsPool &bulletsPool
+      BulletsPool &bulletsPool,
+      float bulletsSpeed
   );
 
   [[nodiscard]]

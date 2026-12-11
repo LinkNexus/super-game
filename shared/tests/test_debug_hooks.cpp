@@ -6,12 +6,14 @@
 
 #include "shared/sim/constants.h"
 #include "shared/sim/entities/boss.h"
+#include "shared/sim/entities/player.h"
 #include "shared/sim/messages.h"
 #include "shared/sim/modes.h"
 #include "shared/sim/types.h"
 #include "shared/sim/world.h"
 
 #include <cmath>
+#include <map>
 
 using namespace shared::sim;
 
@@ -33,6 +35,30 @@ struct Match {
   }
 
   void step() { sim.step(state, idle, FIXED_DT); }
+
+  /// One step with player 1 holding @p buttons, kept alive (god mode).
+  void stepHolding(Button buttons) {
+    PlayerInputs<1> inputs{};
+    inputs[0] = PlayerInput{.buttons = buttons, .player_id = 1};
+    sim.debugRefillLives();
+    sim.step(state, inputs, FIXED_DT);
+  }
+
+  /// Steps steering toward the height of the formation's first row, so its
+  /// shots line up with the ship: on Rail the start height can lie between
+  /// rows (L48d). Flat has no height, so there the ship stays put.
+  void stepOntoARow() {
+    const auto rowY = state.enemies_offset.y + W::FORMATION.slot(0).y;
+    const auto y = state.players[0] ? state.players[0]->position.y : rowY;
+    const auto step = PlayerSimState::SPEED * FIXED_DT;
+
+    PlayerInputs<1> inputs{};
+    inputs[0] = PlayerInput{
+        .buttons = y < rowY - step ? Button::UP : y > rowY + step ? Button::DOWN : Button::NONE,
+        .player_id = 1,
+    };
+    sim.step(state, inputs, FIXED_DT);
+  }
 
   CoopGamePhase phase() const { return static_cast<CoopGamePhase>(state.phase); }
 
@@ -150,10 +176,10 @@ void checkRefillLives() {
   Match<W> m;
   REQUIRE(m.stepUntil(CoopGamePhase::FIGHT_ENEMIES, 60.0f));
 
-  // An idle player is hit sooner or later by the formation's fire.
+  // A player at a row's height is hit sooner or later by the formation's fire.
   bool hit = false;
   for (int tick = 0; tick < 60 * 60 && !hit; ++tick) {
-    m.step();
+    m.stepOntoARow();
     REQUIRE(m.state.players[0].has_value());
     hit = m.state.players[0]->lives < INITIAL_LIVES;
   }
@@ -200,6 +226,49 @@ TEST(debug_refill_lives_does_not_reopen_a_lost_match) {
   m.step();
 
   CHECK(m.phase() == CoopGamePhase::GAME_OVER);
+}
+
+// --- Rail's homing shots (L91) -----------------------------------------------
+
+/// Homing is the boss phase's only: at the formation, shots fly straight
+/// along +z, so lining up with a row still matters.
+TEST(rail_player_shots_fly_straight_at_the_formation) {
+  Match<RailWorld> m;
+  REQUIRE(m.stepUntil(CoopGamePhase::FIGHT_ENEMIES, 60.0f));
+
+  std::map<BulletId, mathlib::Vec3f> firstSeen;
+  for (int tick = 0; tick < 3 * 60 && m.phase() == CoopGamePhase::FIGHT_ENEMIES; ++tick) {
+    m.stepHolding(Button::SHOOT);
+
+    for (const auto &bullet : m.state.bullets) {
+      if (bullet.type != BulletType::PLAYER)
+        continue;
+      const auto [it, isNew] = firstSeen.try_emplace(bullet.id, bullet.position);
+      CHECK_NEAR(bullet.position.x, it->second.x, 0.01f);
+      CHECK_NEAR(bullet.position.y, it->second.y, 0.01f);
+    }
+  }
+  CHECK(!firstSeen.empty());
+}
+
+/// What L91 is for. One player holding fire just off-centre: with straight
+/// shots this took over 6 minutes (measured 2026-12-11, when the boss still
+/// stopped at the centre each loop). Homing brings it within Flat's pace,
+/// which is about 90 s at the centre.
+TEST(rail_one_player_off_centre_beats_the_boss_within_90_s) {
+  Match<RailWorld> m;
+  m.reachBossFight();
+
+  // Half a second up and to the side, firing all along.
+  for (int tick = 0; tick < 30; ++tick)
+    m.stepHolding(Button::LEFT | Button::UP | Button::SHOOT);
+
+  bool won = false;
+  for (int tick = 0; tick < 90 * 60 && !won; ++tick) {
+    m.stepHolding(Button::SHOOT);
+    won = m.phase() == CoopGamePhase::WON;
+  }
+  CHECK(won);
 }
 
 } // namespace

@@ -412,9 +412,14 @@ std::size_t burstVolleys(PlayerCount n) {
   BulletsPool pool{};
   pool.init();
 
-  for (int tick = 0; tick < 10000 && boss.shooting_pattern == BossPattern::SUCCESSIVE_SHOTS;
-       ++tick)
-    boss.spawnBullets(&FlatWorld::bossBulletsSpreadDirections, FIXED_DT, players, pool);
+  for (int tick = 0; tick < 10000 && boss.shooting_pattern == BossPattern::SUCCESSIVE_SHOTS; ++tick)
+    boss.spawnBullets(
+        &FlatWorld::bossBulletsSpreadDirections,
+        FIXED_DT,
+        players,
+        pool,
+        FlatWorld::BOSS_BULLETS_SPEED
+    );
 
   REQUIRE(boss.shooting_pattern == BossPattern::SPREAD_SHOT);
 

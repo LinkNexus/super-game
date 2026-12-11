@@ -128,6 +128,13 @@ TEST(flat_boss_spread_ignores_the_aim) {
   }
 }
 
+// --- Player shots (L91) ------------------------------------------------------
+
+/// Flat's boss is hittable with straight shots: they never home in.
+TEST(flat_player_shots_never_turn) {
+  CHECK_EQ(FlatWorld::PLAYER_BULLET_TURN_RATE, 0.0f);
+}
+
 // --- Formation motion ---------------------------------------------------------
 // Flat's rule since Phase 4: sweep sideways, and step one row toward the
 // player only on hitting a side wall. (Rail approaches steadily instead; L45.)

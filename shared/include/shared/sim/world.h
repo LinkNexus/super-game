@@ -57,6 +57,7 @@ static inline constexpr auto formationEntranceImpl(
 
 template <class W>
 concept PlayerConstraints = requires(Button b, float orientation) {
+  { W::PLAYER_BULLET_TURN_RATE } -> std::convertible_to<float>;
   { W::playerEntrance(orientation) } -> std::same_as<LinearEntrance>;
   { W::playerBounds(orientation) } -> std::convertible_to<mathlib::Cuboidf>;
   { W::moveDirection(b) } -> std::same_as<mathlib::Vec3f>;
@@ -88,6 +89,7 @@ concept BossConstraints = requires(
     float dt
 ) {
   { W::BOSS_ENTRANCE } -> std::convertible_to<LinearEntrance>;
+  { W::BOSS_BULLETS_SPEED } -> std::convertible_to<float>;
   { W::bossBulletsSpreadDirections(bossPosition, aim, outBullets) } -> std::same_as<void>;
   { W::moveBoss(motion, bossPosition, phase, dt) } -> std::same_as<mathlib::Vec3f>;
 };
@@ -118,6 +120,9 @@ struct FlatWorld {
 
   static constexpr auto FIELD_WIDTH = 1000.0f;
   static constexpr auto FIELD_DEPTH = 800.0f;
+
+  static constexpr float PLAYER_BULLET_TURN_RATE = 0.0f;
+  static constexpr float BOSS_BULLETS_SPEED = BulletSimState::SPEED * 1.5f;
 
   // 1000 by 800 field with the origin at the center of the cube
   static constexpr auto FIELD_BOUNDS =
@@ -229,23 +234,26 @@ struct RailWorld {
 
   struct BossMotion {
     float angle{};
-    float frozenFor{};
 
     static constexpr auto RADIUS_X = 300.0f;
     static constexpr auto RADIUS_Y = 150.0f;
     static constexpr std::array ANGULAR_SPEEDS{0.75f, 0.9f, 1.2f};
-    static constexpr auto FREEZE_TIME = 5.0f;
   };
 
   static constexpr FormationShape FORMATION{
       .counts = {5, 4, 4},
-      // rows a ship's height apart: no height between them is safe from straight shots
-      .pitch = {EnemiesPoolSimState::PITCH.x, PlayerSimState::SIZE.y, EnemiesPoolSimState::PITCH.z},
+      // rows more than a ship plus a bullet apart: room to dodge between their lines of fire
+      .pitch = {
+          EnemiesPoolSimState::PITCH.x, PlayerSimState::SIZE.y * 1.5f, EnemiesPoolSimState::PITCH.z
+      },
   };
 
   static constexpr auto FIELD_WIDTH = 1000.0f;
   static constexpr auto FIELD_HEIGHT = 600.0f;
   static constexpr auto FIELD_DEPTH = 1200.0f;
+
+  static constexpr float PLAYER_BULLET_TURN_RATE = 0.85f;
+  static constexpr float BOSS_BULLETS_SPEED = BulletSimState::SPEED * 3.8f;
 
   static constexpr mathlib::Cuboidf FIELD_BOUNDS = mathlib::Cuboidf::fromCenterAndSize(
       mathlib::Vec3f::zero(), FIELD_WIDTH, FIELD_HEIGHT, FIELD_DEPTH
@@ -305,17 +313,11 @@ struct RailWorld {
 
   static mathlib::Vec3f
   moveBoss(BossMotion &motion, const mathlib::Vec3f &, uint8_t phase, float dt) {
-    if (motion.frozenFor > 0.0f) {
-      motion.frozenFor -= dt;
-      return BOSS_ENTRANCE.trajectory.end;
-    }
-
     motion.angle += BossMotion::ANGULAR_SPEEDS[phase - 1] * dt;
 
     const auto twoPi = 2.0f * std::numbers::pi_v<float>;
     if (motion.angle > twoPi) {
       motion.angle = 0.0f; // restart exactly at the centre: no jump when the freeze ends
-      motion.frozenFor = BossMotion::FREEZE_TIME;
     }
 
     const auto initialPos = BOSS_ENTRANCE.trajectory.end;

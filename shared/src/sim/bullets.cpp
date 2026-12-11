@@ -1,4 +1,6 @@
 #include "shared/sim/entities/bullets.h"
+#include "shared/sim/types.h"
+#include <algorithm>
 #include <mathlib.hpp>
 
 void shared::sim::BulletSimState::step(const mathlib::Cuboidf &bounds, float dt) {
@@ -13,6 +15,21 @@ void shared::sim::BulletSimState::step(const mathlib::Cuboidf &bounds, float dt)
 
 mathlib::Cuboidf shared::sim::BulletSimState::getHitBox() const {
   return mathlib::Cuboidf::fromCenterAndSize(position, SIZE);
+}
+
+void shared::sim::BulletSimState::steerTowards(const mathlib::Vec3f &target, float maxAngle) {
+  const auto direction = target - position;
+
+  if (direction.dotProductWith(velocity) <= 0)
+    return;
+
+  const auto rotationAxis = velocity.crossProductWith(direction).normalized();
+  const auto angle = std::min(direction.angleWith(velocity), maxAngle);
+
+  if (rotationAxis.approxEquals(mathlib::Vec3f::zero()))
+    return;
+
+  velocity.rotateAroundAxis(rotationAxis, angle);
 }
 
 void shared::sim::BulletsPool::spawn(
@@ -53,6 +70,14 @@ void shared::sim::BulletsPool::step(const mathlib::Cuboidf &bulletsBounds, float
   for (auto &bullet : bullets) {
     if (bullet.active) {
       bullet.step(bulletsBounds, dt);
+    }
+  }
+}
+
+void shared::sim::BulletsPool::steerPlayerBullets(const mathlib::Vec3f &target, float maxAngle) {
+  for (auto &bullet : bullets) {
+    if (bullet.active && bullet.type == BulletType::PLAYER) {
+      bullet.steerTowards(target, maxAngle);
     }
   }
 }
