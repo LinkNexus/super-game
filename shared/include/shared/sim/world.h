@@ -234,7 +234,6 @@ struct RailWorld {
 
   struct BossMotion {
     float angle{};
-    float frozenFor{};
 
     static constexpr auto RADIUS_X = 300.0f;
     static constexpr auto RADIUS_Y = 150.0f;
@@ -314,11 +313,6 @@ struct RailWorld {
 
   static mathlib::Vec3f
   moveBoss(BossMotion &motion, const mathlib::Vec3f &, uint8_t phase, float dt) {
-    if (motion.frozenFor > 0.0f) {
-      motion.frozenFor -= dt;
-      return BOSS_ENTRANCE.trajectory.end;
-    }
-
     motion.angle += BossMotion::ANGULAR_SPEEDS[phase - 1] * dt;
 
     const auto twoPi = 2.0f * std::numbers::pi_v<float>;
