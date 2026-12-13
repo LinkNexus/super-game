@@ -15,7 +15,7 @@ import {
 } from "@/scripts/messages";
 import type { GameType } from "@/scripts/types";
 import { drawParticles } from "@/scripts/ui/particles";
-import { getPlayerColor, STRING_COLORS } from "./entities-colors";
+import { getPlayerColor, STRING_COLORS } from "./colors";
 
 const canvas = document.getElementById("flat-game") as HTMLCanvasElement;
 const dpr = window.devicePixelRatio || 1;
