@@ -253,7 +253,7 @@ struct RailWorld {
   static constexpr auto FIELD_DEPTH = 1200.0f;
 
   static constexpr float PLAYER_BULLET_TURN_RATE = 0.85f;
-  static constexpr float BOSS_BULLETS_SPEED = BulletSimState::SPEED * 3.8f;
+  static constexpr float BOSS_BULLETS_SPEED = BulletSimState::SPEED * 2.8f;
 
   static constexpr mathlib::Cuboidf FIELD_BOUNDS = mathlib::Cuboidf::fromCenterAndSize(
       mathlib::Vec3f::zero(), FIELD_WIDTH, FIELD_HEIGHT, FIELD_DEPTH
