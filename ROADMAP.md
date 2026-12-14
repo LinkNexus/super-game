@@ -16,9 +16,9 @@ entries appear here as one-line stubs so the numbering stays readable.
 
 **Decided (2026-12-10): the project's end scope.** Levy will not do every entry. What's left before moving on to something else, in order: (1) **make Rail playable**, with gameplay of its own where it helps (L91's lock-on in coop); (2) **models** instead of boxes (L48c's look); (3) **split screen** for local Rail multiplayer (L92); (4) **Rail PvP drawn properly**: player models and per-team cameras (L93); (5) **a 3D starfield** (L94); (6) **online Rail** works (L89); (7) the remaining **cleanup**, last, so it goes over the finished code once. *Reordered 2026-12-14:* steps 4 and 5 were cleanup, then online Rail; L93 and L94 were added. Everything else stays in this file, untouched, as ideas for a possible return to the project: not planned, never deleted.
 
-**Next: merge PR #48, then step 4: Rail PvP drawn properly (L93).**
+**Next: step 4, Rail PvP drawn properly (L93), on branch `l93-rail-pvp`.**
 
-**Last run: split screen for local Rail multiplayer (end scope, step 3, L92), on branch `l92-split-screen`. Done; not pushed.** Checked in play on 2026-12-14.
+**Last run: split screen for local Rail multiplayer (end scope, step 3, L92), merged (PR #48).** Checked in play on 2026-12-14.
 - **Follow camera:** `Camera` keeps a smoothed position (`followed`, exponential, `k = 1 − e^(−5·dt)`, `dt` capped at 0.1 s) and follows the ship's `x`/`y`; the target sits at a fixed offset from it (150 up, 200 ahead), its `z` fixed. The switchable POV (F5) is gone.
 - **Views:** one per local player (camera, uniform buffer, bind group), rebuilt by `RailRenderer.init` at each match start (local at start, online on the welcome message, which now has its own callback). Each view gets its own viewport, scissor and aspect, and its own region of the instance buffer (fills start at the previous view's end), since the one upload lands after all views' fills. Impact markers are per player. A dead player's half follows a live partner, then its own ship (so the end screen isn't empty).
 - **Regression fixed:** the 2D renderer lost `scale(dpr, dpr)` in L48a's move (`0ca7a63`) and drew in the top-left quarter of its canvas on high-DPI screens.
