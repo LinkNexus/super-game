@@ -279,5 +279,7 @@ class FlatRenderer {
 }
 
 export function initFlatRenderer() {
-  return new FlatRenderer(canvas.getContext("2d") as CanvasRenderingContext2D);
+  const context = canvas.getContext("2d")!;
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return new FlatRenderer(context);
 }

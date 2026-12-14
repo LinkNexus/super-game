@@ -1,5 +1,6 @@
 import type { Vec3 } from "@wasm/supergame-web-sim.mjs";
 import { appModule, SCREEN_WIDTH } from "./constants";
+import type { GameState } from "./messages";
 import type { GameScreen } from "./types";
 
 export function assertNeverForScreen(screen: GameScreen) {
@@ -51,4 +52,12 @@ export function enterFullscreenOnTouch() {
   ) {
     document.documentElement.requestFullscreen().catch(() => {});
   }
+}
+
+export function findPlayerById(gs: GameState, id: number) {
+  return gs.mode === "coop"
+    ? gs.state.players.find((p) => p && p.id === id)
+    : gs.state.teams
+        .flatMap((t) => t?.players ?? [])
+        .find((p) => p && p.id === id);
 }

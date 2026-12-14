@@ -177,7 +177,9 @@ EMSCRIPTEN_BINDINGS(supergame) {
 
   emscripten::constant("MAX_USERNAME_LENGTH", MAX_NAME_LENGTH);
 
-  emscripten::constant("SIM_PLAYER_RAIL_PLANE_Z", RailWorld::playerEntrance(0.0f).trajectory.end.z);
+  emscripten::constant(
+      "SIM_PLAYER_RAIL_INITIAL_POSITION", RailWorld::playerEntrance(0.0f).trajectory.end
+  );
 
   emscripten::enum_<PvPGamePhase>("PvPGamePhase", emscripten::enum_value_type::number)
       .value("PLAYERS_ENTRANCE", PvPGamePhase::PLAYERS_ENTRANCE)
