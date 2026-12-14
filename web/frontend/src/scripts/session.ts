@@ -65,6 +65,7 @@ export type OnlineSessionConfig = Config & {
 };
 
 type ConnectionErrorHandler = (error: Event) => void;
+type WelcomeMessageHandler = (session: OnlineSession) => void;
 type LobbyUpdateHandler = (
   currentSession: OnlineSession,
   update: LobbyUpdate,
@@ -112,11 +113,13 @@ export class OnlineSession extends GameSession {
 
   constructor({
     config,
+    onWelcomeMessageReceived,
     onLobbyUpdateReceived,
     onConnectionError,
     onConnectionClosed,
   }: {
     config: OnlineSessionConfig;
+    onWelcomeMessageReceived?: WelcomeMessageHandler;
     onLobbyUpdateReceived: LobbyUpdateHandler;
     onConnectionError?: ConnectionErrorHandler;
     onConnectionClosed?: ({
@@ -154,6 +157,7 @@ export class OnlineSession extends GameSession {
     this.ws.addEventListener("message", (e) =>
       this.onWsMessage({
         event: e,
+        onWelcomeMessageReceived,
         onLobbyUpdateReceived,
       }),
     );
@@ -204,9 +208,11 @@ export class OnlineSession extends GameSession {
 
   onWsMessage({
     event,
+    onWelcomeMessageReceived,
     onLobbyUpdateReceived,
   }: {
     event: MessageEvent;
+    onWelcomeMessageReceived?: WelcomeMessageHandler;
     onLobbyUpdateReceived: LobbyUpdateHandler;
   }) {
     const msg = (
@@ -218,6 +224,7 @@ export class OnlineSession extends GameSession {
     switch (msg.type) {
       case appModule.ServerMessageType.WELCOME: {
         this.myPlayersIds = msg.payload.players_ids;
+        onWelcomeMessageReceived?.(this);
         break;
       }
 

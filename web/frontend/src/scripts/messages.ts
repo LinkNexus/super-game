@@ -144,12 +144,23 @@ export interface PvPGameState {
 
 type Envelope<T, P> = { type: T; payload: P };
 
-export type ServerMessage =
-  | Envelope<ServerMessageType["WELCOME"], WelcomeMessage>
+export type WelcomeMessageEnvelope = Envelope<
+  ServerMessageType["WELCOME"],
+  WelcomeMessage
+>;
+
+export type LobbyUpdateMessage =
   | Envelope<ServerMessageType["COOP_GAME_LOBBY_UPDATE"], CoopGameLobbyUpdate>
-  | Envelope<ServerMessageType["PVP_GAME_LOBBY_UPDATE"], PvPGameLobbyUpdate>
+  | Envelope<ServerMessageType["PVP_GAME_LOBBY_UPDATE"], PvPGameLobbyUpdate>;
+
+export type GameStateMessageEnvelope =
   | Envelope<ServerMessageType["COOP_GAME_STATE"], CoopGameState>
   | Envelope<ServerMessageType["PVP_GAME_STATE"], PvPGameState>;
+
+export type ServerMessage =
+  | WelcomeMessageEnvelope
+  | LobbyUpdateMessage
+  | GameStateMessageEnvelope;
 
 /// The in-game subset of ServerMessage, which the online session unwraps.
 export type GameStateMessage = Extract<

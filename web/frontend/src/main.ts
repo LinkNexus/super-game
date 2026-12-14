@@ -374,11 +374,6 @@ function handleInputs() {
         };
         showMenu(pausePage(screen));
       } else if (
-        screen.match.session.getConfig().world === "rail" &&
-        keysPressed.has("F5")
-      ) {
-        railRenderer?.nextPoV();
-      } else if (
         import.meta.env.DEV &&
         screen.match.session instanceof LocalSession
       ) {
@@ -477,14 +472,19 @@ function isOver(s: GameState) {
 
 function startLocalMatch(config: Config) {
   enterFullscreenOnTouch();
+
+  const session = new LocalSession(config);
   screen = {
     kind: "playing",
     match: {
-      session: new LocalSession(config),
+      session,
       state: null,
       prevState: null,
     },
   };
+
+  if (config.world === "rail") railRenderer?.init(session.getPlayerIds());
+
   hideMenu();
 }
 
@@ -497,6 +497,10 @@ function startOnlineMatch(
 
   new OnlineSession({
     config,
+    onWelcomeMessageReceived: (currentSession) => {
+      if (config.world === "rail")
+        railRenderer?.init(currentSession.getPlayerIds());
+    },
     onLobbyUpdateReceived: (currentSession, u) => {
       hideMenu();
       dismiss();
