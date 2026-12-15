@@ -11,7 +11,7 @@
 
 namespace shared::sim {
 // Both worlds have the player's z-axis locked to the same value, so...
-constexpr auto PLAYER_Z_OFFSET = 60.0f;
+constexpr static inline auto PLAYER_Z_OFFSET = 60.0f;
 
 // Simply because it is the same for both worlds
 static inline auto playerEntranceImpl(
@@ -60,7 +60,7 @@ concept PlayerConstraints = requires(Button b, float orientation) {
   { W::PLAYER_BULLET_TURN_RATE } -> std::convertible_to<float>;
   { W::playerEntrance(orientation) } -> std::same_as<LinearEntrance>;
   { W::playerBounds(orientation) } -> std::convertible_to<mathlib::Cuboidf>;
-  { W::moveDirection(b) } -> std::same_as<mathlib::Vec3f>;
+  { W::moveDirection(b, orientation) } -> std::same_as<mathlib::Vec3f>;
 };
 
 template <class W>
@@ -169,7 +169,7 @@ struct FlatWorld {
       .counts = {10, 1, 8}, .pitch = EnemiesPoolSimState::PITCH
   };
 
-  static mathlib::Vec3f moveDirection(Button b) {
+  static mathlib::Vec3f moveDirection(Button b, float) {
     return {axis(b, Button::LEFT, Button::RIGHT), 0, 0};
   }
 
@@ -286,12 +286,12 @@ struct RailWorld {
     return formationEntranceImpl(FIELD_BOUNDS, FORMATION, activeEnemies, true);
   }
 
-  static mathlib::Vec3f moveDirection(Button b) {
+  static mathlib::Vec3f moveDirection(Button b, float orientation) {
     return mathlib::Vec3f{
         axis(b, Button::RIGHT, Button::LEFT), axis(b, Button::DOWN, Button::UP), 0
     }
-        .normalized();
-    ;
+        .normalized()
+        .rotatedAroundAxis(-mathlib::Vec3f::unitY(), orientation);
   }
 
   static mathlib::Vec3f

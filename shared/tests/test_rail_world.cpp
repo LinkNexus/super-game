@@ -124,7 +124,7 @@ TEST(rail_player_entrance_ends_inside_the_bounds) {
 // --- Steering --------------------------------------------------------------
 
 TEST(rail_no_buttons_means_no_movement) {
-  const auto d = RailWorld::moveDirection(Button::NONE);
+  const auto d = RailWorld::moveDirection(Button::NONE, 0);
 
   // Exactly zero: normalising a zero vector would give NaN.
   CHECK(std::isfinite(d.x) && std::isfinite(d.y) && std::isfinite(d.z));
@@ -136,10 +136,10 @@ TEST(rail_no_buttons_means_no_movement) {
 /// Facing +z with +y up, the player's left is +x (right-handed axes:
 /// forward × up = -x is their right), so LEFT steers toward +x on Rail.
 TEST(rail_each_button_steers_along_its_axis) {
-  const auto left = RailWorld::moveDirection(Button::LEFT);
-  const auto right = RailWorld::moveDirection(Button::RIGHT);
-  const auto up = RailWorld::moveDirection(Button::UP);
-  const auto down = RailWorld::moveDirection(Button::DOWN);
+  const auto left = RailWorld::moveDirection(Button::LEFT, 0);
+  const auto right = RailWorld::moveDirection(Button::RIGHT, 0);
+  const auto up = RailWorld::moveDirection(Button::UP, 0);
+  const auto down = RailWorld::moveDirection(Button::DOWN, 0);
 
   CHECK_NEAR(left.x, 1.0f, TOLERANCE);
   CHECK_NEAR(right.x, -1.0f, TOLERANCE);
@@ -151,7 +151,8 @@ TEST(rail_each_button_steers_along_its_axis) {
 }
 
 TEST(rail_opposite_buttons_cancel) {
-  const auto d = RailWorld::moveDirection(Button::LEFT | Button::RIGHT | Button::UP | Button::DOWN);
+  const auto d =
+      RailWorld::moveDirection(Button::LEFT | Button::RIGHT | Button::UP | Button::DOWN, 0);
 
   CHECK_EQ(d.x, 0.0f);
   CHECK_EQ(d.y, 0.0f);
@@ -159,7 +160,7 @@ TEST(rail_opposite_buttons_cancel) {
 
 /// Diagonals are normalised, or they'd be √2 faster.
 TEST(rail_diagonals_move_at_unit_speed) {
-  const auto d = RailWorld::moveDirection(Button::LEFT | Button::UP);
+  const auto d = RailWorld::moveDirection(Button::LEFT | Button::UP, 0);
 
   CHECK_NEAR(d.length(), 1.0f, TOLERANCE);
   CHECK(d.x > 0.0f); // LEFT is +x on Rail
@@ -175,10 +176,10 @@ TEST(rail_steering_never_moves_along_z) {
         Button::DOWN,
         Button::SHOOT,
         Button::LEFT | Button::DOWN | Button::SHOOT}) {
-    CHECK_EQ(RailWorld::moveDirection(b).z, 0.0f);
+    CHECK_EQ(RailWorld::moveDirection(b, 0).z, 0.0f);
   }
 
-  const auto shoot = RailWorld::moveDirection(Button::SHOOT);
+  const auto shoot = RailWorld::moveDirection(Button::SHOOT, 0);
   CHECK_EQ(shoot.x, 0.0f);
   CHECK_EQ(shoot.y, 0.0f);
 }

@@ -175,7 +175,7 @@ public:
           if (it != inputs.end()) {
             const auto &input = **it;
             player->step(
-                W::moveDirection(input.buttons),
+                W::moveDirection(input.buttons, player->orientation),
                 W::playerBounds(player->orientation),
                 dt,
                 bullets_pool_,
@@ -555,7 +555,7 @@ public:
               if (it != inputs.end()) {
                 const auto &input = **it;
                 player->step(
-                    W::moveDirection(input.buttons),
+                    W::moveDirection(input.buttons, player->orientation),
                     W::playerBounds(player->orientation),
                     dt,
                     bullets_pool_,
