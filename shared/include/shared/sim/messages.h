@@ -164,8 +164,9 @@ struct BulletState {
   BulletId id{};
   mathlib::Vec3f position{};
   BulletType type{};
+  std::optional<PlayerId> owner_id{};
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BulletState, id, position, type)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(BulletState, id, position, type, owner_id)
 
 using ActiveBulletsPoolState = std::vector<BulletState>;
 

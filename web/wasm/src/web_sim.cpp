@@ -177,10 +177,6 @@ EMSCRIPTEN_BINDINGS(supergame) {
 
   emscripten::constant("MAX_USERNAME_LENGTH", MAX_NAME_LENGTH);
 
-  emscripten::constant(
-      "SIM_PLAYER_RAIL_INITIAL_POSITION", RailWorld::playerEntrance(0.0f).trajectory.end
-  );
-
   emscripten::enum_<PvPGamePhase>("PvPGamePhase", emscripten::enum_value_type::number)
       .value("PLAYERS_ENTRANCE", PvPGamePhase::PLAYERS_ENTRANCE)
       .value("PLAYERS_FIGHT", PvPGamePhase::PLAYERS_FIGHT)
@@ -224,6 +220,10 @@ EMSCRIPTEN_BINDINGS(supergame) {
   emscripten::class_<RailWorld>("RailWorld")
       .class_function(
           "formationSlot", +[](std::size_t idx) { return RailWorld::FORMATION.slot(idx); }
+      )
+      .class_function(
+          "playerPositionEndEntrance",
+          +[](float t) { return RailWorld::playerEntrance(t).trajectory.end; }
       );
 
   emscripten::class_<WebSim>("WebSim")

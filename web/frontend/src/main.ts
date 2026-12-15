@@ -3,6 +3,7 @@ import { loadAudio, playSfx, setMusicVolume } from "./scripts/audio";
 import { appModule, sim } from "./scripts/constants";
 import {
   assertNeverForScreen,
+  countOptional,
   enterFullscreenOnTouch,
   isTouchOnly,
   toScreen,
@@ -353,7 +354,8 @@ function draw() {
         break;
 
       case "rail":
-        railRenderer?.draw(gameType, gs, prevGs, myIds);
+        layout.dataset.views = String(countOptional(myIds));
+        railRenderer?.draw(gs, prevGs, myIds);
         break;
     }
 
@@ -483,7 +485,7 @@ function startLocalMatch(config: Config) {
     },
   };
 
-  if (config.world === "rail") railRenderer?.init(session.getPlayerIds());
+  if (config.world === "rail") railRenderer?.cleanUp();
 
   hideMenu();
 }
@@ -497,9 +499,8 @@ function startOnlineMatch(
 
   new OnlineSession({
     config,
-    onWelcomeMessageReceived: (currentSession) => {
-      if (config.world === "rail")
-        railRenderer?.init(currentSession.getPlayerIds());
+    onWelcomeMessageReceived: () => {
+      if (config.world === "rail") railRenderer?.cleanUp();
     },
     onLobbyUpdateReceived: (currentSession, u) => {
       hideMenu();

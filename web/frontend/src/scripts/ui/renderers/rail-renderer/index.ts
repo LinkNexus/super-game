@@ -1,7 +1,7 @@
 import type { Vec3 } from "@wasm/supergame-web-sim.mjs";
 import { mat4 } from "wgpu-matrix";
 import { appModule, SCREEN_HEIGHT, SCREEN_WIDTH } from "@/scripts/constants";
-import { countOptional, findPlayerById } from "@/scripts/helpers";
+import { countOptional, findPlayerById, rotateNegY } from "@/scripts/helpers";
 import {
   BulletType,
   type CoopGameState,
@@ -10,8 +10,7 @@ import {
   type PlayerState,
   type PvPGameState,
 } from "@/scripts/messages";
-import type { GameType } from "@/scripts/types";
-import { getPlayerColor, NORMALIZED_COLORS } from "../colors";
+import { NORMALIZED_COLORS, type RGBA } from "../colors";
 import { loadMesh, prepareMeshForRendering } from "./meshes";
 import shaderSource from "./shader.wgsl?raw";
 
@@ -52,6 +51,11 @@ function unitCubeVertices(): Array<number> {
   );
 }
 
+// The z sign of a ship's forward direction (+1 for orientation 0, -1 for π).
+function forwardSign(orientation: number) {
+  return Math.cos(orientation) >= 0 ? 1 : -1;
+}
+
 class Camera {
   private yaw: number;
   private pitch: number;
@@ -62,24 +66,24 @@ class Camera {
   private followed: Vec3;
   private zPosition: number;
 
+  private orientation: number;
+
   constructor(
     [yaw, pitch]: readonly [number, number],
     distance: number,
     targetOffset: Vec3,
     initialPosition: Vec3,
+    orientation: number,
   ) {
     this.yaw = yaw;
     this.pitch = pitch;
     this.distance = distance;
-    this.targetOffset = targetOffset;
     this.followed = initialPosition;
 
-    this.zPosition = initialPosition.z + this.targetOffset.z;
-  }
-
-  switchPoV([yaw, pitch]: readonly [number, number]) {
-    this.yaw = yaw;
-    this.pitch = pitch;
+    this.orientation = orientation;
+    this.targetOffset = targetOffset;
+    this.zPosition =
+      initialPosition.z + rotateNegY(this.targetOffset, this.orientation).z;
   }
 
   getViewProjection(target: Vec3, followRate: number, aspect: number) {
@@ -88,19 +92,38 @@ class Camera {
     this.followed.x += k * (target.x - this.followed.x);
     this.followed.y += k * (target.y - this.followed.y);
 
+    const localEyeOffset = {
+      x: -this.distance * Math.cos(this.pitch) * Math.sin(this.yaw),
+      y: this.distance * Math.sin(this.pitch),
+      z: -this.distance * Math.cos(this.pitch) * Math.cos(this.yaw),
+    };
+
+    const localCameraOffset = {
+      x: this.targetOffset.x + localEyeOffset.x,
+      y: this.targetOffset.y + localEyeOffset.y,
+      z: this.targetOffset.z + localEyeOffset.z,
+    };
+
+    const worldTargetOffset = rotateNegY(this.targetOffset, this.orientation);
+    const worldCameraOffset = rotateNegY(localCameraOffset, this.orientation);
+
+    const eye = [
+      this.followed.x + worldCameraOffset.x,
+      this.followed.y + worldCameraOffset.y,
+      this.followed.z + worldCameraOffset.z,
+    ];
+
     const finalTarget = {
-      x: this.targetOffset.x + this.followed.x,
-      y: this.targetOffset.y + this.followed.y,
+      x: this.followed.x + worldTargetOffset.x,
+      y: this.followed.y + worldTargetOffset.y,
       z: this.zPosition,
     };
 
-    const eye = [
-      finalTarget.x - this.distance * Math.cos(this.pitch) * Math.sin(this.yaw),
-      finalTarget.y + this.distance * Math.sin(this.pitch),
-      finalTarget.z - this.distance * Math.cos(this.pitch) * Math.cos(this.yaw),
-    ];
-
-    const viewMatrix = mat4.lookAt(eye, Object.values(finalTarget), [0, 1, 0]);
+    const viewMatrix = mat4.lookAt(
+      eye,
+      [finalTarget.x, finalTarget.y, finalTarget.z],
+      [0, 1, 0],
+    );
 
     const proj = mat4.perspective((2 * Math.PI) / 5, aspect, 10, 4000);
 
@@ -129,7 +152,7 @@ type EntitiesFillResult = {
 };
 
 class RailRenderer {
-  private static readonly FLOATS_PER_INSTANCE = 10; // position (3), size (3), color (4);
+  private static readonly FLOATS_PER_INSTANCE = 11; // position (3), size (3), color (4), yaw (1)
   // 4 players + 80 enemies + 1 boss + 256 bullets + overlay (<= 4 aim lines + 256 markers) (total rounded up)
   private static readonly MAX_INSTANCES = 1024;
 
@@ -232,40 +255,10 @@ class RailRenderer {
     return renderer;
   }
 
-  init(playerIds: PlayerIds) {
+  cleanUp() {
     for (const k of Object.keys(this.views)) {
       this.views[Number(k)]!.buffer.destroy();
       delete this.views[Number(k)];
-    }
-
-    for (const id of playerIds) {
-      if (!id) continue;
-
-      const buffer = this.device.createBuffer({
-        size: 64,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      });
-
-      this.views[id] = {
-        camera: new Camera(
-          RailRenderer.POV,
-          RailRenderer.CAMERA_DISTANCE,
-          { ...RailRenderer.CAMERA_TARGET_OFFSET },
-          { ...appModule.SIM_PLAYER_RAIL_INITIAL_POSITION },
-        ),
-        buffer,
-        bindGroup: this.device.createBindGroup({
-          layout: this.bindGroupLayout!,
-          entries: [
-            {
-              binding: 0,
-              resource: {
-                buffer,
-              },
-            },
-          ],
-        }),
-      };
     }
   }
 
@@ -340,6 +333,7 @@ class RailRenderer {
               { shaderLocation: 4, offset: 0, format: "float32x3" },
               { shaderLocation: 5, offset: 3 * 4, format: "float32x3" },
               { shaderLocation: 6, offset: 6 * 4, format: "float32x4" },
+              { shaderLocation: 7, offset: 10 * 4, format: "float32" },
             ],
           },
         ],
@@ -439,6 +433,7 @@ class RailRenderer {
               { shaderLocation: 1, offset: 0, format: "float32x3" }, // position
               { shaderLocation: 2, offset: 3 * 4, format: "float32x3" }, // size
               { shaderLocation: 3, offset: 6 * 4, format: "float32x4" }, // color
+              { shaderLocation: 4, offset: 10 * 4, format: "float32" }, // yaw
             ],
           },
         ],
@@ -469,7 +464,7 @@ class RailRenderer {
     this.overlayPipeline = this.createCubePipeline(true);
   }
 
-  private put(i: number, p: Vec3, s: Vec3, c: readonly number[]) {
+  private put(i: number, p: Vec3, s: Vec3, c: RGBA, yaw: number) {
     if (i >= RailRenderer.MAX_INSTANCES) {
       throw new Error("Overflow: too many instances for the renderer");
     }
@@ -484,10 +479,12 @@ class RailRenderer {
     this.instanceData![o + 4] = s.y;
     this.instanceData![o + 5] = s.z;
 
-    this.instanceData![o + 6] = c[0]!;
-    this.instanceData![o + 7] = c[1]!;
-    this.instanceData![o + 8] = c[2]!;
-    this.instanceData![o + 9] = c[3]!;
+    this.instanceData![o + 6] = c[0];
+    this.instanceData![o + 7] = c[1];
+    this.instanceData![o + 8] = c[2];
+    this.instanceData![o + 9] = c[3];
+
+    this.instanceData![o + 10] = yaw;
 
     return i + 1;
   }
@@ -528,8 +525,7 @@ class RailRenderer {
   private encodeDraws(
     pass: GPURenderPassEncoder,
     gs: GameState,
-    playerIds: PlayerIds,
-    gameType: GameType,
+    focusedPlayer: PlayerState,
     impacts: Map<number, Impact>,
     startingPoint: number,
   ) {
@@ -537,22 +533,24 @@ class RailRenderer {
       gs.mode === "coop"
         ? this.fillCoopGameEntities(
             gs.state,
-            playerIds,
+            focusedPlayer,
             this.meshesScales(),
             impacts,
             startingPoint,
           )
         : this.fillPvPGameEntities(
-            gameType,
             gs.state,
-            playerIds,
+            focusedPlayer,
             startingPoint,
+            impacts,
           );
 
-    const totalCount =
-      gs.mode === "coop"
-        ? this.fillCoopGameOverlays(gs.state, playerIds, count, frontZ, impacts)
-        : count;
+    const totalCount = this.fillViewOverlays(
+      focusedPlayer,
+      count,
+      frontZ,
+      impacts,
+    );
 
     pass.setPipeline(this.meshPipeline!);
 
@@ -590,21 +588,24 @@ class RailRenderer {
     gs: GameState,
     prevGs: GameState | null,
     playerIds: PlayerIds,
-    gameType: GameType,
   ) {
+    const alivePartner = (playerId: number) => {
+      if (gs.mode === "coop")
+        return gs.state.players.find((p) => p && p.lives > 0) ?? null;
+
+      const myTeam = gs.state.teams.find((t) =>
+        t?.players.some((p) => p && p.id === playerId),
+      );
+
+      return myTeam?.players.find((p) => p && p.lives > 0) ?? null;
+    };
+
     const followed = (id: number) => {
       const me = findPlayerById(gs, id);
 
-      if (me && me.lives > 0) return me;
-
-      const alivePartners =
-        gs.mode === "coop"
-          ? gs.state.players.filter((p) => p && p.lives > 0)
-          : gs.state.teams
-              .flatMap((t) => t?.players ?? [])
-              .filter((p) => p && p.lives > 0);
-
-      return alivePartners.length > 0 ? alivePartners[0]! : (me ?? null);
+      if (!me) return null;
+      if (me.lives > 0) return me;
+      return alivePartner(me.id) || me;
     };
 
     let base = 0;
@@ -621,8 +622,22 @@ class RailRenderer {
 
       const prev = new Map(prevGs.state.bullets.map((b) => [b.id, b.position]));
 
+      const myTeam =
+        gs.mode === "pvp"
+          ? gs.state.teams.find((t) =>
+              t?.players.some((p) => p?.id === player.id),
+            )
+          : undefined;
+
+      const fromMyTeam = (ownerId: number | null) =>
+        ownerId != null && !!myTeam?.players.some((p) => p && p.id === ownerId);
+
       for (const b of gs.state.bullets) {
-        if (b.type !== BulletType.ENEMY) continue;
+        if (
+          (gs.mode === "coop" && b.type !== BulletType.ENEMY) ||
+          (gs.mode === "pvp" && fromMyTeam(b.owner_id))
+        )
+          continue;
 
         const p0 = prev.get(b.id);
         if (!p0) continue;
@@ -632,7 +647,7 @@ class RailRenderer {
           y: b.position.y - p0.y,
           z: b.position.z - p0.z,
         };
-        if (d.z >= 0) continue;
+        if (d.z === 0) continue;
 
         const t = (player.position.z - b.position.z) / d.z;
         if (t < 0) continue;
@@ -657,16 +672,10 @@ class RailRenderer {
       return map;
     };
 
-    const impacts = playerIds.reduce((acc, id) => {
-      const player = id ? findPlayerById(gs, id) : null;
-      if (!id || !player) return acc;
-
-      acc.set(id, impactsOnPlayer(player));
-      return acc;
-    }, new Map<number, Map<number, Impact>>());
-
     for (const [i, id] of playerIds.entries()) {
       if (!id) continue;
+
+      const player = findPlayerById(gs, id)!;
 
       const view = this.views[id]!;
       const target = followed(id);
@@ -685,35 +694,51 @@ class RailRenderer {
       pass.setViewport(i * w, 0, w, canvas.height, 0, 1);
       pass.setScissorRect(i * w, 0, w, canvas.height);
       pass.setBindGroup(0, view.bindGroup);
-      base = this.encodeDraws(
-        pass,
-        gs,
-        playerIds,
-        gameType,
-        impacts.get(id)!,
-        base,
-      );
+      base = this.encodeDraws(pass, gs, player, impactsOnPlayer(player), base);
     }
 
     return base;
   }
 
-  draw(
-    gameType: GameType,
-    gs: GameState,
-    prevGs: GameState | null,
-    playerIds: PlayerIds,
-  ) {
+  private initCameraView(player: PlayerState) {
+    const buffer = this.device.createBuffer({
+      size: 64,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    this.views[player.id] = {
+      camera: new Camera(
+        RailRenderer.POV,
+        RailRenderer.CAMERA_DISTANCE,
+        { ...RailRenderer.CAMERA_TARGET_OFFSET },
+        appModule.RailWorld.playerPositionEndEntrance(player.orientation),
+        player.orientation,
+      ),
+      buffer,
+      bindGroup: this.device.createBindGroup({
+        layout: this.bindGroupLayout!,
+        entries: [
+          {
+            binding: 0,
+            resource: {
+              buffer,
+            },
+          },
+        ],
+      }),
+    };
+  }
+
+  draw(gs: GameState, prevGs: GameState | null, playerIds: PlayerIds) {
     const [encoder, pass] = this.createEncoderAndRenderPass();
     pass.setVertexBuffer(1, this.instanceBuffer!);
 
-    const count = this.drawEachCameraView(
-      pass,
-      gs,
-      prevGs,
-      playerIds,
-      gameType,
-    );
+    for (const id of playerIds) {
+      if (!id || this.views[id]) continue;
+      this.initCameraView(findPlayerById(gs, id)!);
+    }
+
+    const count = this.drawEachCameraView(pass, gs, prevGs, playerIds);
 
     this.device.queue.writeBuffer(
       this.instanceBuffer!,
@@ -729,7 +754,7 @@ class RailRenderer {
 
   private fillCoopGameEntities(
     state: CoopGameState,
-    playerIds: PlayerIds,
+    focusedPlayer: PlayerState,
     scales: Record<keyof typeof RailRenderer.MODELS, number>,
     impacts: Map<number, Impact>,
     startingPoint: number,
@@ -742,17 +767,29 @@ class RailRenderer {
 
     const scaleVec = (s: number) => ({ x: s, y: s, z: s });
 
+    let playerIdx = 0;
     for (let i = 0; i < state.players.length; ++i) {
       const player = state.players[i];
+      if (!player) continue;
 
-      if (!player || player.lives < 1) continue;
+      if (player.lives < 1) continue;
+
+      const color =
+        player.id === focusedPlayer.id
+          ? NORMALIZED_COLORS.players.main
+          : NORMALIZED_COLORS.players.allies[
+              playerIdx % NORMALIZED_COLORS.players.allies.length
+            ]!;
 
       count = this.put(
         count,
         player.position,
         scaleVec(scales.player),
-        getPlayerColor(NORMALIZED_COLORS, player.id, i, playerIds, false),
+        color,
+        0,
       );
+
+      playerIdx++;
     }
     meshRanges.push([this.meshes!.player, [startingPoint, count]]);
     previousCount = count;
@@ -774,6 +811,7 @@ class RailRenderer {
         realPos,
         scaleVec(scales.enemies),
         NORMALIZED_COLORS.enemy,
+        0,
       );
     }
     meshRanges.push([this.meshes!.enemies, [previousCount, count]]);
@@ -790,6 +828,7 @@ class RailRenderer {
         state.boss.position,
         scaleVec(scales.boss),
         NORMALIZED_COLORS.boss,
+        0,
       );
       meshRanges.push([this.meshes!.boss, [previousCount, count]]);
       previousCount = count;
@@ -805,6 +844,7 @@ class RailRenderer {
         bullet.position,
         appModule.SIM_BULLET_SIZE,
         color,
+        0,
       );
     }
 
@@ -816,41 +856,33 @@ class RailRenderer {
     };
   }
 
-  private fillCoopGameOverlays(
-    state: CoopGameState,
-    playerIds: PlayerIds,
-    startCount: number,
+  private fillViewOverlays(
+    focusedPlayer: PlayerState,
+    startingPoint: number,
     frontZ: number,
     impacts: Map<number, Impact>,
   ) {
-    let count = startCount;
-    let alivePlayer: PlayerState | null = null;
+    let count = startingPoint;
 
-    for (let i = 0; i < state.players.length; ++i) {
-      const player = state.players[i];
-      if (!player || player.lives < 1) continue;
+    const forward = forwardSign(focusedPlayer.orientation);
+    const startZ =
+      focusedPlayer.position.z + (forward * appModule.SIM_PLAYER_SIZE.z) / 2;
+    const length = (frontZ - startZ) * forward;
 
-      if (!alivePlayer) alivePlayer = player;
-      const startZ = player.position.z + appModule.SIM_PLAYER_SIZE.z / 2;
-      const length = frontZ - startZ;
-
-      if (!Number.isFinite(length) || length <= 0) continue;
-
-      const color = getPlayerColor(
-        NORMALIZED_COLORS,
-        player.id,
-        i,
-        playerIds,
-        false,
-      );
-      const lineColor = [color[0], color[1], color[2], 0.4];
+    if (Number.isFinite(length) && length > 0) {
+      const lineColor = [
+        NORMALIZED_COLORS.players.main[0],
+        NORMALIZED_COLORS.players.main[1],
+        NORMALIZED_COLORS.players.main[2],
+        0.4,
+      ] as const;
 
       count = this.put(
         count,
         {
-          x: player.position.x,
-          y: player.position.y,
-          z: startZ + length / 2,
+          x: focusedPlayer.position.x,
+          y: focusedPlayer.position.y,
+          z: (startZ + frontZ) / 2,
         },
         {
           x: 2,
@@ -858,6 +890,7 @@ class RailRenderer {
           z: length,
         },
         lineColor,
+        0,
       );
     }
 
@@ -869,9 +902,10 @@ class RailRenderer {
         {
           x: 3 * appModule.SIM_BULLET_SIZE.x,
           y: 3 * appModule.SIM_BULLET_SIZE.y,
-          z: 1,
+          z: 0,
         },
         onCourse ? NORMALIZED_COLORS.danger(alpha) : [1, 1, 1, alpha * 0.5],
+        0,
       );
     }
 
@@ -879,32 +913,36 @@ class RailRenderer {
   }
 
   private fillPvPGameEntities(
-    gameType: GameType,
     state: PvPGameState,
-    playerIds: PlayerIds,
+    focusedPlayer: PlayerState,
     startingPoint: number,
+    impacts: Map<number, Impact>,
   ): EntitiesFillResult {
     let count = startingPoint;
-    const myTeams = new Set(
-      state.teams.flatMap((t, idx) =>
-        t?.players.some((p) => p && playerIds.includes(p.id)) ? [idx] : [],
-      ),
-    );
+    const meshRanges: EntitiesFillResult["meshRanges"] = [];
 
-    const myTeamIdx =
-      gameType === "online" && myTeams.size === 1 ? [...myTeams][0]! : -1;
+    const myTeam = state.teams.find((t) =>
+      t?.players.some((p) => p?.id === focusedPlayer.id),
+    )!;
 
-    state.teams.forEach((team, teamIdx) => {
-      team?.players.forEach((player, rank) => {
+    const targetedEnemy = state.teams
+      .find((t) => t && t.id !== myTeam.id)
+      ?.players.find((p) => p && p.lives > 0);
+
+    state.teams.forEach((team) => {
+      let idx = 0;
+
+      team?.players.forEach((player) => {
         if (!player) return;
 
-        const color = getPlayerColor(
-          NORMALIZED_COLORS,
-          player.id,
-          teamIdx * appModule.MAX_PLAYERS_PER_TEAM + rank,
-          playerIds,
-          myTeamIdx !== -1 && teamIdx !== myTeamIdx,
-        );
+        const color =
+          myTeam.id === team.id
+            ? player.id === focusedPlayer.id
+              ? NORMALIZED_COLORS.players.main
+              : NORMALIZED_COLORS.players.allies[
+                  idx % NORMALIZED_COLORS.players.allies.length
+                ]!
+            : NORMALIZED_COLORS.enemy;
 
         if (player.lives < 1) return;
 
@@ -913,24 +951,40 @@ class RailRenderer {
           player.position,
           appModule.SIM_PLAYER_SIZE,
           color,
+          player.orientation,
         );
+
+        idx++;
       });
     });
+    meshRanges.push([this.meshes!.player, [startingPoint, count]]);
+    const previousCount = count;
 
     for (const bullet of state.bullets) {
+      const color = impacts.get(bullet.id)?.onCourse
+        ? NORMALIZED_COLORS.danger()
+        : NORMALIZED_COLORS.bullet;
+
       count = this.put(
         count,
         bullet.position,
         appModule.SIM_BULLET_SIZE,
-        NORMALIZED_COLORS.bullet,
+        color,
+        0,
       );
     }
 
     return {
-      meshRanges: [],
-      cuboidsRange: [startingPoint, count] as const,
+      meshRanges,
+      cuboidsRange: [previousCount, count] as const,
       count,
-      frontZ: 0,
+      // the opponent's near face; NaN (no line) once the other team is out
+      frontZ: targetedEnemy
+        ? targetedEnemy.position.z -
+          (forwardSign(focusedPlayer.orientation) *
+            appModule.SIM_PLAYER_SIZE.z) /
+            2
+        : NaN,
     };
   }
 }

@@ -107,6 +107,7 @@ export interface BulletState {
   id: number;
   position: Vec3;
   type: BulletType;
+  owner_id: PlayerId | null;
 }
 
 export interface BossState {
