@@ -16,13 +16,15 @@ entries appear here as one-line stubs so the numbering stays readable.
 
 **Decided (2026-12-10): the project's end scope.** Levy will not do every entry. What's left before moving on to something else, in order: (1) **make Rail playable**, with gameplay of its own where it helps (L91's lock-on in coop); (2) **models** instead of boxes (L48c's look); (3) **split screen** for local Rail multiplayer (L92); (4) **Rail PvP drawn properly**: player models and per-team cameras (L93); (5) **a 3D starfield** (L94); (6) **online Rail** works (L89); (7) the remaining **cleanup**, last, so it goes over the finished code once. *Reordered 2026-12-14:* steps 4 and 5 were cleanup, then online Rail; L93 and L94 were added. Everything else stays in this file, untouched, as ideas for a possible return to the project: not planned, never deleted.
 
-**Next: merge the L93 PR, then step 5: a 3D starfield for Rail (L94).**
+**Next: merge PR #49, then step 5: a 3D starfield for Rail (L94).**
 
-**Last run: Rail PvP drawn properly (end scope, step 4, L93), on branch `l93-rail-pvp`; PR open.**
+**Last run: Rail PvP drawn properly (end scope, step 4, L93), on branch `l93-rail-pvp`; PR #49 open.** Checked in play on 2026-12-15.
 - **Models with a yaw per instance:** a `yaw` instance attribute (`FLOATS_PER_INSTANCE` 11), applied to position and normal by `rotate_yaw` in both shaders; PvP players pass their `orientation`, everything else 0. PvP players are models in the focused view's colours (main, allies, opponents in the enemy colour); `getPlayerColor` moved into the 2D renderer.
 - **A camera per team:** `Camera` takes the player's `orientation` and starts at its team's end of the field (`RailWorld.playerPositionEndEntrance`, new in Embind, replacing `SIM_PLAYER_RAIL_INITIAL_POSITION`); eye and target offsets are both turned by it (`rotateNegY` in `helpers.ts`). `z` stays fixed.
 - **Overlay for both teams:** the aim line runs along the player's facing (`forwardSign`) to the first live opponent's near face (none once the other team is out); impact markers count the other team's shots (by `owner_id`), and those shots turn red when on course. Bullets now carry `owner_id` on the wire.
-- **Dead player's half** follows a live teammate, then its own ship. **A divider** (`#rail-divider`, CSS) marks the split when two local players share the screen (`data-views` on `#layout`).
+- **Steering turns with the player:** `W::moveDirection(b, orientation)`; `RailWorld` turns the button direction around −y (team 2's left/right were swapped once its camera faced −z), `FlatWorld` ignores it (the 2D screen never turns). Tests at π.
+- **Shader fix:** `rotate_yaw` had `-1` on y, a mirror rather than a rotation, so models showed upside down and inside out.
+- **Dead player's half** follows a live teammate, then its own ship. **A divider** (`#rail-divider`, CSS) marks the split when two local players share the screen (`data-views` on `#layout`); checked in play. Also: Back on the mode page returns to the game type page.
 
 **Before that: split screen for local Rail multiplayer (end scope, step 3, L92), merged (PR #48).** One view per local player (camera, uniform buffer, bind group, viewport, instance region); a smoothed follow camera on the ship's `x`/`y`; the 2D renderer's lost `scale(dpr, dpr)` restored.
 
