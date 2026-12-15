@@ -16,15 +16,20 @@ public:
   GameId next_game_id{1};
 
 public:
-  CoopGame *joinOrCreateCoopGame(const PerSocketPlayers &players_data);
+  CoopGame *
+  joinOrCreateCoopGame(const PerSocketPlayers &players_data, GameWorld world = GameWorld::FLAT);
 
-  CoopGame *createCoopGame();
+  CoopGame *createCoopGame(GameWorld world = GameWorld::FLAT);
 
   PvPGame *joinOrCreatePvPGame(
-      const PerSocketPlayers &players_data, PlayerCount team_size, PlayerCount team_count
+      const PerSocketPlayers &players_data,
+      PlayerCount team_size,
+      PlayerCount team_count,
+      GameWorld world = GameWorld::FLAT
   );
 
-  PvPGame *createPvPGame(PlayerCount team_size, PlayerCount team_count);
+  PvPGame *
+  createPvPGame(PlayerCount team_size, PlayerCount team_count, GameWorld world = GameWorld::FLAT);
 
   Game *findGameById(GameId id) const;
   void destroyGame(GameId id);
@@ -32,7 +37,10 @@ public:
 
 private:
   std::unordered_map<GameId, std::unique_ptr<Game>> games_by_id{};
-  std::vector<CoopGame *> open_coop_games_{};
-  std::unordered_map<std::pair<PlayerCount, PlayerCount>, std::vector<PvPGame *>, shared::PairHash>
+  std::unordered_map<GameWorld, std::vector<CoopGame *>> open_coop_games_{};
+  std::unordered_map<
+      std::tuple<PlayerCount, PlayerCount, GameWorld>,
+      std::vector<PvPGame *>,
+      shared::TupleHash>
       open_pvp_games_{};
 };

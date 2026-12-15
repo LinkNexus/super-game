@@ -8,18 +8,25 @@
 #include <string_view>
 
 namespace shared {
-template <class... Ts> struct overloaded : Ts... {
+template <class... Ts>
+struct overloaded : Ts... {
   using Ts::operator()...;
 };
-template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
+template <class... Ts>
+overloaded(Ts...) -> overloaded<Ts...>;
 
-struct PairHash {
-  template <typename T, typename U>
-  std::size_t operator()(const std::pair<T, U> &p) const {
-    std::size_t h1 = std::hash<T>{}(p.first);
-    std::size_t h2 = std::hash<U>{}(p.second);
+struct TupleHash {
+  template <typename... Ts>
+  std::size_t operator()(const std::tuple<Ts...> &tuple) const {
+    std::size_t seed = 0;
 
-    return h1 ^ (h2 << 1);
+    [&]<std::size_t... Is>(std::index_sequence<Is...>) {
+      ((seed ^= std::hash<std::tuple_element_t<Is, std::tuple<Ts...>>>{}(std::get<Is>(tuple)) +
+                0x9e3779b9 + (seed << 6) + (seed >> 2)),
+       ...);
+    }(std::index_sequence_for<Ts...>{});
+
+    return seed;
   }
 };
 
@@ -36,16 +43,15 @@ inline std::optional<T> toNumber(std::string_view sv) {
 }
 
 template <typename T, std::size_t N>
-static inline std::size_t
-count_optional(const std::array<std::optional<T>, N> &arr) {
-  return static_cast<std::size_t>(std::count_if(
-      arr.begin(), arr.end(), [](const auto &opt) { return opt.has_value(); }));
+static inline std::size_t count_optional(const std::array<std::optional<T>, N> &arr) {
+  return static_cast<std::size_t>(std::count_if(arr.begin(), arr.end(), [](const auto &opt) {
+    return opt.has_value();
+  }));
 }
 
 template <typename T, std::size_t N, typename Fn>
   requires(std::is_invocable_v<Fn, T &, std::size_t>)
-static inline void iterateOverOptionals(std::array<std::optional<T>, N> &arr,
-                                        Fn callback) {
+static inline void iterateOverOptionals(std::array<std::optional<T>, N> &arr, Fn callback) {
   for (std::size_t i = 0; i < arr.size(); ++i) {
     if (arr[i].has_value()) {
       callback(arr[i].value(), i);
@@ -55,8 +61,7 @@ static inline void iterateOverOptionals(std::array<std::optional<T>, N> &arr,
 
 template <typename T, std::size_t N, typename Fn>
   requires(std::is_invocable_v<Fn, const T &, std::size_t>)
-static inline void
-iterateOverOptionals(const std::array<std::optional<T>, N> &arr, Fn callback) {
+static inline void iterateOverOptionals(const std::array<std::optional<T>, N> &arr, Fn callback) {
   for (std::size_t i = 0; i < arr.size(); ++i) {
     if (arr[i].has_value()) {
       callback(arr[i].value(), i);

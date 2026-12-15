@@ -14,13 +14,19 @@ const std::vector<WsConnection *> &Game::getPlayerSockets() const {
   return player_sockets_;
 }
 
-PvPGame::PvPGame(PlayerCount team_size, PlayerCount team_count) {
+CoopGame::CoopGame(GameWorld world) {
+  sim_ = world == GameWorld::FLAT ? GameSim{FlatCoop()} : GameSim{RailCoop()};
+}
+
+PvPGame::PvPGame(PlayerCount team_size, PlayerCount team_count, GameWorld world) {
   team_size_ = team_size;
   team_count_ = team_count;
 
   for (std::size_t teamIdx = 0; teamIdx < team_count_; ++teamIdx) {
     team_ids_[teamIdx] = TeamId(teamIdx + 1);
   }
+
+  sim_ = world == GameWorld::FLAT ? GameSim{FlatPvP()} : GameSim{RailPvP()};
 }
 
 bool Game::isOver() const {
@@ -105,7 +111,6 @@ void CoopGame::tryStart() {
   if (is_running_ || is_over_ || !canStart())
     return;
 
-  sim_ = FlatCoop();
   state_ = CoopGameState();
 
   PlayerIds<MAX_PLAYERS_COOP> ids{};
@@ -113,7 +118,10 @@ void CoopGame::tryStart() {
     return player ? std::optional(player->id) : std::nullopt;
   });
 
-  std::get<FlatCoop>(sim_).start(ids);
+  std::visit(
+      shared::overloaded{[&ids]<World W>(CoopGameSim<W> &sim) { sim.start(ids); }, [](auto &) {}},
+      sim_
+  );
 
   is_running_ = true;
 }
@@ -122,7 +130,6 @@ void PvPGame::tryStart() {
   if (is_running_ || is_over_ || !canStart())
     return;
 
-  sim_ = FlatPvP();
   state_ = PvPGameState();
 
   PvPGameTeamRosters ids{};
@@ -135,7 +142,10 @@ void PvPGame::tryStart() {
     });
   });
 
-  std::get<FlatPvP>(sim_).start(ids);
+  std::visit(
+      shared::overloaded{[&ids]<World W>(PvPGameSim<W> &sim) { sim.start(ids); }, [](auto &) {}},
+      sim_
+  );
 
   is_running_ = true;
 }

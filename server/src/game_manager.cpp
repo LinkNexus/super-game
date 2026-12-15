@@ -9,28 +9,34 @@ void GameManager::forEachGame(std::function<void(Game *)> fn) {
   }
 }
 
-CoopGame *GameManager::createCoopGame() {
-  auto game = std::make_unique<CoopGame>();
+CoopGame *GameManager::createCoopGame(GameWorld world) {
+  auto game = std::make_unique<CoopGame>(world);
   game->id = next_game_id++;
   auto gamePtr = game.get();
   games_by_id[game->id] = std::move(game);
   return gamePtr;
 }
 
-CoopGame *GameManager::joinOrCreateCoopGame(const PerSocketPlayers &players_data) {
-  for (auto game : open_coop_games_) {
-    if (game->addPlayers(players_data)) {
-      return game;
+CoopGame *GameManager::joinOrCreateCoopGame(const PerSocketPlayers &players_data, GameWorld world) {
+  for (auto &[w, games] : open_coop_games_) {
+    if (w != world)
+      continue;
+
+    for (auto game : games) {
+      if (game->addPlayers(players_data)) {
+        return game;
+      }
     }
   }
 
-  auto new_game = createCoopGame();
-  open_coop_games_.push_back(new_game);
+  auto new_game = createCoopGame(world);
+  open_coop_games_[world].push_back(new_game);
   return new_game->addPlayers(players_data) ? new_game : nullptr;
 }
 
-PvPGame *GameManager::createPvPGame(PlayerCount team_size, PlayerCount team_count) {
-  auto game = std::make_unique<PvPGame>(team_size, team_count);
+PvPGame *
+GameManager::createPvPGame(PlayerCount team_size, PlayerCount team_count, GameWorld world) {
+  auto game = std::make_unique<PvPGame>(team_size, team_count, world);
   game->id = next_game_id++;
   auto gamePtr = game.get();
   games_by_id[game->id] = std::move(game);
@@ -38,9 +44,12 @@ PvPGame *GameManager::createPvPGame(PlayerCount team_size, PlayerCount team_coun
 }
 
 PvPGame *GameManager::joinOrCreatePvPGame(
-    const PerSocketPlayers &players_data, PlayerCount team_size, PlayerCount team_count
+    const PerSocketPlayers &players_data,
+    PlayerCount team_size,
+    PlayerCount team_count,
+    GameWorld world
 ) {
-  auto &openGames = open_pvp_games_[{team_count, team_size}];
+  auto &openGames = open_pvp_games_[{team_count, team_size, world}];
 
   for (auto game : openGames) {
     if (game->addPlayers(players_data)) {
@@ -48,7 +57,7 @@ PvPGame *GameManager::joinOrCreatePvPGame(
     }
   }
 
-  auto new_game = createPvPGame(team_size, team_count);
+  auto new_game = createPvPGame(team_size, team_count, world);
   openGames.push_back(new_game);
   return new_game->addPlayers(players_data) ? new_game : nullptr;
 }
@@ -66,17 +75,12 @@ void GameManager::destroyGame(GameId gameId) {
   if (!game)
     return;
 
-  open_coop_games_.erase(
-      std::remove(open_coop_games_.begin(), open_coop_games_.end(), game), open_coop_games_.end()
-  );
+  for (auto &[world, games] : open_coop_games_) {
+    std::erase(games, game);
+  }
 
-  for (auto &kvp : open_pvp_games_) {
-    auto it = std::find(kvp.second.begin(), kvp.second.end(), game);
-
-    if (it != kvp.second.end()) {
-      kvp.second.erase(std::remove(kvp.second.begin(), kvp.second.end(), game), kvp.second.end());
-      break;
-    }
+  for (auto &[key, games] : open_pvp_games_) {
+    std::erase(games, game);
   }
 
   games_by_id.erase(gameId);

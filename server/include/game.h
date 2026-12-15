@@ -137,6 +137,8 @@ private:
   void tryStart() override;
 
 public:
+  CoopGame(GameWorld world = GameWorld::FLAT);
+
   void update(float dt) override;
 
   bool addPlayers(const PerSocketPlayers &players_data) override;
@@ -163,7 +165,7 @@ private:
   void tryStart() override;
 
 public:
-  PvPGame(PlayerCount team_size, PlayerCount team_count);
+  PvPGame(PlayerCount team_size, PlayerCount team_count, GameWorld world = GameWorld::FLAT);
 
   void update(float dt) override;
 
