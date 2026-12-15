@@ -1,5 +1,5 @@
 /// Tests for `RailWorld` without a sim: the player's steering in the x-y plane
-/// at a fixed z (L44), the formation's shape, entrance and motion (L45), and
+/// at a fixed z (L44), turned by the player's orientation (L93), the formation's shape, entrance and motion (L45), and
 /// the rows' spacing (L48d), the boss's entrance, figure-eight and aimed
 /// spread (L47), the players' homing shots (L91), plus one whole
 /// `RailCoop` match run headless, and that match held in the `GameSim` variant
@@ -8,6 +8,8 @@
 /// tunable until L48 shows them.
 
 #include <testing/testing.hpp>
+
+#include <numbers>
 
 #include "shared/helpers.h"
 #include "shared/sim/constants.h"
@@ -182,6 +184,40 @@ TEST(rail_steering_never_moves_along_z) {
   const auto shoot = RailWorld::moveDirection(Button::SHOOT, 0);
   CHECK_EQ(shoot.x, 0.0f);
   CHECK_EQ(shoot.y, 0.0f);
+}
+
+/// Team 2 faces -z (orientation π), so its left is -x: buttons stay relative
+/// to the player, and its camera turns with it (L93).
+TEST(rail_steering_turns_with_the_orientation) {
+  constexpr auto PI = std::numbers::pi_v<float>;
+
+  const auto left = RailWorld::moveDirection(Button::LEFT, PI);
+  const auto right = RailWorld::moveDirection(Button::RIGHT, PI);
+  const auto up = RailWorld::moveDirection(Button::UP, PI);
+  const auto down = RailWorld::moveDirection(Button::DOWN, PI);
+
+  CHECK_NEAR(left.x, -1.0f, TOLERANCE);
+  CHECK_NEAR(right.x, 1.0f, TOLERANCE);
+  CHECK_NEAR(up.y, 1.0f, TOLERANCE);
+  CHECK_NEAR(down.y, -1.0f, TOLERANCE);
+
+  // The rotation leaves float noise in z, never a real step out of the plane.
+  for (const auto &d : {left, right, up, down}) {
+    CHECK_NEAR(d.z, 0.0f, TOLERANCE);
+  }
+}
+
+/// Facing each other, one team's left is the other's right.
+TEST(rail_opposite_teams_steer_mirrored) {
+  constexpr auto PI = std::numbers::pi_v<float>;
+
+  for (const auto b : {Button::LEFT, Button::RIGHT, Button::LEFT | Button::UP}) {
+    const auto team1 = RailWorld::moveDirection(b, 0);
+    const auto team2 = RailWorld::moveDirection(b, PI);
+
+    CHECK_NEAR(team2.x, -team1.x, TOLERANCE);
+    CHECK_NEAR(team2.y, team1.y, TOLERANCE);
+  }
 }
 
 // --- Formation: shape (L45) --------------------------------------------------
