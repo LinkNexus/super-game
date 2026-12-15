@@ -13,9 +13,10 @@ keep it up to date as tasks complete; `ROADMAP-ARCHIVE.md` holds closed entries 
 Where it stands: one authoritative simulation (`shared/`) runs verbatim in a headless server, in
 the native raylib client's local mode, and in the browser via WebAssembly. Coop (1-4 players)
 and PvP (1v1/2v2) work both locally and online, and the web client is deployed with mobile
-touch controls. **Now: Phase 6, the 3D migration** (an on-rails corridor shooter, with 2D
-kept as a selectable mode), up to the end scope in `ROADMAP.md` (2026-12-10): Rail playable, models,
-split screen, cleanup, online Rail. The leaderboard (Phase 7) is outside it.
+touch controls. **Phase 6, the 3D migration** (an on-rails corridor shooter, with 2D kept as a
+selectable mode), is done up to the end scope in `ROADMAP.md` (2026-12-10): Rail plays locally
+and online, coop and PvP, with models, split screen and a starfield. **Now: the last step, the
+cleanup (L95).** The leaderboard (Phase 7) is outside the end scope.
 
 ## Build & run
 
@@ -41,11 +42,11 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
   `helpers.h`, `wire.h` and `rnd_generator.h` sit at the top level (namespace `shared`).
   - `sim/` (namespace `shared::sim`) — `modes.h` holds `CoopGameSim<W>` and `PvPGameSim<W>`
     (separate types, not a mode flag; `start<N>`/`step<N>` take the player count as a template
-    parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`, `RailCoop`, `RailPvP`; the server still only creates Flat ones).
+    parameter) and `GameSim`, the variant of the concrete ones (`FlatCoop`, `FlatPvP`, `RailCoop`, `RailPvP`).
     `world.h` holds the `World` concept and `FlatWorld`, the 2D world: field bounds (centred
     on the origin), entrances, movement rules, the formation's shape (`FORMATION`, a
     `FormationShape` in `entities/enemies.h`) and the boss's fan, and `RailWorld` (the 3D world, a
-    whole `World` since L47, playable locally on the web since L48). `entities/` has one `SimState` struct + update logic per
+    whole `World` since L47; on Rail, PvP teams face each other along z, team 2 at orientation π). `entities/` has one `SimState` struct + update logic per
     entity (`player`, `bullets` — a pool that stamps each bullet with an id, `enemies`, `boss`); they take values from the world, never the
     world itself, and never cross the wire.
   - `sim/messages.h` — the trimmed wire structs (`PlayerInput`, game states, lobby updates,
@@ -58,7 +59,10 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
   - `tests/` — sim and wire suites.
 - **`server/`** — headless `supergame-server` over µWebSockets, split into a library plus a thin
   `main.cpp` so `server/tests/` can drive it with a fake connection. `GameManager` matches
-  connections into `CoopGame`/`PvPGame` (both derive from `Game`), each owning a sim.
+  connections into `CoopGame`/`PvPGame` (both derive from `Game`), each owning a sim. The
+  handshake's query (`slots`, `nameN`, `team_size`/`team_count`, `world=flat|rail`) picks the
+  mode and world; pools are kept per world. Locally, point the web client at it with
+  `VITE_GAME_SERVER_URL=ws://127.0.0.1:9001` in `web/frontend/.env.local` (no TLS, IPv4 only).
 - **`client/`** — native raylib `supergame-client` (IXWebSocket for online play). Kept building
   and ported through sim changes, though the web client is the main one. Render-only entities,
   `GameScreen` enum in `client/include/types.h`, local or online `Session`.
@@ -66,7 +70,9 @@ measuring performance — the Debug wasm sim is ~8x slower. First-time setup (su
   boundary, plus world helpers like `FlatWorld`/`RailWorld.formationSlot` for the renderers,
   and dev-only debug hooks, L90); `web/frontend/` is TypeScript + Vite (rendering, input incl.
   touch, audio, menus). Two renderers in `scripts/ui/renderers/`: `flat-renderer.ts` (canvas 2D)
-  and `rail-renderer.ts` (raw WebGPU, WGSL in `shader.wgsl`), on two stacked canvases.
+  and `rail-renderer/` (raw WebGPU, WGSL in `shader.wgsl`; Kenney `.glb` models through its
+  own loader, a view per local player for split screen, a render-only starfield), on two
+  stacked canvases.
   Deployed as Docker images behind Caddy by `.github/workflows/ci.yml`.
 
 ### Design conventions worth preserving
@@ -105,6 +111,10 @@ delegated implementation task. When asked a design or "how would you do X" quest
   `client/`, `web/wasm/`, or the TypeScript logic in `web/frontend/src/` — unless explicitly
   asked to implement/apply a change.
 - If it's ambiguous whether a request means "explain" or "implement," ask first.
+
+**UI work Levy hands over** (e.g. L94's starfield, L95's renderer split) Claude implements end to
+end when asked: code, a check in the browser, roadmap, PR. The sim and the server stay his;
+for those, Claude may write tests first when asked, against an interface agreed in the roadmap.
 
 **Exceptions — fine to edit directly, no need to ask:**
 - `CMakeLists.txt`, `CMakePresets.json`, `vendor/*.cmake`, `cmake/*.cmake` — build wiring.
