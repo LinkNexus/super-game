@@ -233,7 +233,7 @@ const modePage = (gameType: GameType, gameWorld: GameWorld): MenuPage => ({
       action: () => showMenu(pvpPage(gameType, gameWorld)),
     },
   ],
-  back: () => showMenu(mainPage),
+  back: () => showMenu(gameTypePage(gameWorld)),
 });
 
 const gameTypePage = (gameWorld: GameWorld) => ({
