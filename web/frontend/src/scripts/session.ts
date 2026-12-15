@@ -87,6 +87,8 @@ export class OnlineSession extends GameSession {
   buildServerUrl(): URL {
     const serverUrl = new URL(import.meta.env.VITE_GAME_SERVER_URL);
 
+    serverUrl.searchParams.append("world", this.config.world);
+
     for (let i = 0; i < this.config.playerCount; ++i) {
       if (i >= this.config.playerNames.length) break;
       serverUrl.searchParams.append(
