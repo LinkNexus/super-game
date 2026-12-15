@@ -1,3 +1,16 @@
+fn rotate_yaw(v: vec3<f32>, yaw: f32) -> vec3<f32> {
+    let c = cos(yaw);
+    let s = sin(yaw);
+
+    let rotation = mat3x3<f32>(
+        vec3<f32>(c, 0.0, -s),
+        vec3<f32>(0.0, -1.0, 0.0),
+        vec3<f32>(s, 0.0, c)
+    );
+
+    return rotation * v;
+}
+
 struct Camera {
     view_proj: mat4x4<f32>,
 }
@@ -7,6 +20,7 @@ struct VertexIn {
     @location(1) center: vec3<f32>, // per instance: the center of the cube
     @location(2) size: vec3<f32>,
     @location(3) color: vec4<f32>,
+    @location(4) yaw: f32,
 }
 
 struct VertexOut {
@@ -21,7 +35,7 @@ fn vertex_main(
     in: VertexIn
 ) -> VertexOut {
     var out: VertexOut;
-    let world = in.center + in.corner * in.size;
+    let world = in.center + rotate_yaw(in.corner, in.yaw) * in.size;
 
     out.position = camera.view_proj * vec4<f32>(world, 1.0);
     out.color = in.color;
@@ -43,6 +57,7 @@ struct MeshVertexIn {
     @location(4) center: vec3<f32>,
     @location(5) size: vec3<f32>,
     @location(6) instance_color: vec4<f32>,
+    @location(7) yaw: f32,
 }
 
 struct MeshVertexOut {
@@ -55,11 +70,11 @@ struct MeshVertexOut {
 fn mesh_vertex(in: MeshVertexIn) -> MeshVertexOut {
     var out: MeshVertexOut;
 
-    let world = in.center + in.position * in.size;
+    let world = in.center + rotate_yaw(in.position, in.yaw) * in.size;
 
     out.position = camera.view_proj * vec4<f32>(world, 1.0);
 
-    out.normal = in.normal;
+    out.normal = rotate_yaw(in.normal, in.yaw);
 
     out.color = mix(
         in.vertex_color,

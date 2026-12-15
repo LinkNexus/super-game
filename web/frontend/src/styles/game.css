@@ -80,6 +80,25 @@ body {
   height: 100%;
 }
 
+/* At the split of RailRenderer's side-by-side viewports (canvas width / views). */
+#rail-divider {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 12px rgba(80, 120, 255, 0.35);
+  pointer-events: none;
+}
+
+#layout[data-world="rail"][data-views="2"] #rail-divider {
+  display: block;
+}
+
 #hud-global {
   justify-self: stretch;
   display: flex;

@@ -9,13 +9,14 @@ import {
   type EnemySlot,
   EnemyType,
   type GameState,
+  type PlayerId,
   type PlayerIds,
   type PlayerState,
   type PvPGameState,
 } from "@/scripts/messages";
 import type { GameType } from "@/scripts/types";
 import { drawParticles } from "@/scripts/ui/particles";
-import { getPlayerColor, STRING_COLORS } from "./colors";
+import { STRING_COLORS } from "./colors";
 
 const canvas = document.getElementById("flat-game") as HTMLCanvasElement;
 const dpr = window.devicePixelRatio || 1;
@@ -36,6 +37,23 @@ export type TextStyle = {
 };
 
 const offCanvasesMap = new Map<string, HTMLCanvasElement>();
+
+function getPlayerColor(
+  id: PlayerId,
+  slot: number,
+  myIds: PlayerIds,
+  isOpponent: boolean,
+) {
+  if (isOpponent) return STRING_COLORS.enemy;
+
+  const mine = myIds.indexOf(id);
+  if (mine === 0) return STRING_COLORS.players.main;
+
+  const idx = mine > 0 ? mine - 1 : myIds.length - 1 + slot;
+  return STRING_COLORS.players.allies[
+    idx % STRING_COLORS.players.allies.length
+  ]!;
+}
 
 class FlatRenderer {
   private context: CanvasRenderingContext2D;
@@ -135,7 +153,7 @@ class FlatRenderer {
       this.drawPlayer(
         player,
         playerIds.indexOf(player.id),
-        getPlayerColor(STRING_COLORS, player.id, i, playerIds, false),
+        getPlayerColor(player.id, i, playerIds, false),
       );
     }
 
@@ -164,7 +182,6 @@ class FlatRenderer {
         if (!player) return;
 
         const color = getPlayerColor(
-          STRING_COLORS,
           player.id,
           teamIdx * appModule.MAX_PLAYERS_PER_TEAM + rank,
           playerIds,

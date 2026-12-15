@@ -16,6 +16,7 @@ static inline void setBulletsPoolState(ActiveBulletsPoolState &state, BulletsPoo
           .id = bullet.id,
           .position = bullet.position,
           .type = bullet.type,
+          .owner_id = bullet.owner_id,
       });
   }
 }
