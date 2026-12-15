@@ -38,6 +38,7 @@ private:
 struct PerSocketData {
   GameType game_type{};
   GameId game_id{};
+  GameWorld game_world{};
   PerSocketPlayers players_data{};
   UwsConnection connection{};
   bool logged_decode_error{false};
@@ -92,16 +93,26 @@ int main(int, char *[]) {
            // WebSocket itself with no access to the original request.
            .upgrade =
                [](auto *res, auto *req, auto *context) {
-                 const auto badRequest = [&res]() { res->writeStatus("400 Bad Request")->end(); };
+                 const auto badRequest = [&res](const std::string_view reason) {
+                   res->writeStatus(std::string("400 Bad Request: ") + std::string(reason))->end();
+                 };
                  const auto offered = req->getHeader("sec-websocket-protocol");
                  const auto format = shared::negotiateWireFormat(offered);
 
                  if (!format) {
-                   badRequest();
+                   badRequest("Unsupported WebSocket subprotocol");
                    return;
                  }
 
-                 PerSocketData data{.connection = UwsConnection(*format)};
+                 const auto worldStr = req->getQuery("world");
+                 const auto world = parseGameWorld(worldStr);
+
+                 if (!world) {
+                   badRequest("The selected world is not supported");
+                   return;
+                 }
+
+                 PerSocketData data{.game_world = *world, .connection = UwsConnection(*format)};
 
                  auto teamSize = shared::toNumber<PlayerCount>(req->getQuery("team_size"));
                  auto slotCount = shared::toNumber<PlayerCount>(req->getQuery("slots"));
@@ -129,8 +140,11 @@ int main(int, char *[]) {
                  };
 
                  if (!teamSize && slotCountIsValid) {
-                   if (!initPlayers())
-                     goto bad_request;
+                   if (!initPlayers()) {
+                     badRequest("At least one player name is invalid");
+                     return;
+                   }
+
                    data.game_type = CoopGameType{};
                  } else if (teamSize && slotCountIsValid) {
                    auto teamCount = shared::toNumber<TeamCount>(req->getQuery("team_count"));
@@ -138,14 +152,28 @@ int main(int, char *[]) {
                    auto teamSizeIsValid = *teamSize > 0 && *teamSize <= MAX_PLAYERS_PER_TEAM;
 
                    if (teamSizeIsValid && teamCountIsValid && *slotCount <= *teamSize) {
-                     if (!initPlayers())
-                       goto bad_request;
+                     if (!initPlayers()) {
+                       badRequest("At least one player name is invalid");
+                       return;
+                     }
                      data.game_type = PvPGameType{.team_size = *teamSize, .team_count = *teamCount};
-                   } else
-                     goto bad_request;
+                   } else {
+                     badRequest(
+                         "Invalid team_size or team_count query parameter: "
+                         "team_size must be in [1, " +
+                         std::to_string(MAX_PLAYERS_PER_TEAM) + "] and team_count must be in [1, " +
+                         std::to_string(MAX_TEAMS) + "]"
+                     );
+                     return;
+                   }
 
                  } else {
-                   goto bad_request;
+                   badRequest(
+                       "Invalid query parameters: either team_size or slots must be specified, "
+                       "and slots must be in [1, " +
+                       std::to_string(MAX_PLAYERS_PER_CLIENT) + "]"
+                   );
+                   return;
                  }
 
                  res->template upgrade<PerSocketData>(
@@ -156,9 +184,6 @@ int main(int, char *[]) {
                      context
                  );
                  return;
-
-               bad_request:
-                 badRequest();
                },
            // Connection established: assigns the real player id (the
            // server never trusts a client-supplied id), joins/creates a
@@ -180,11 +205,12 @@ int main(int, char *[]) {
                  std::visit(
                      shared::overloaded{
                          [&data, &manager, &game](CoopGameType &) {
-                           game = manager.joinOrCreateCoopGame(data->players_data);
+                           game =
+                               manager.joinOrCreateCoopGame(data->players_data, data->game_world);
                          },
                          [&data, &manager, &game](PvPGameType &t) {
                            game = manager.joinOrCreatePvPGame(
-                               data->players_data, t.team_size, t.team_count
+                               data->players_data, t.team_size, t.team_count, data->game_world
                            );
                          }
                      },

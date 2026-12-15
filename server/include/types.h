@@ -18,8 +18,19 @@ struct WsConnection {
 };
 
 struct PerSocketPlayers {
-  std::array<std::optional<std::pair<ServerPlayerId, std::string>>,
-             shared::sim::MAX_PLAYERS_PER_CLIENT>
+  std::array<
+      std::optional<std::pair<ServerPlayerId, std::string>>,
+      shared::sim::MAX_PLAYERS_PER_CLIENT>
       players{};
   WsConnection *ws{};
 };
+
+enum class GameWorld : uint8_t { FLAT, RAIL };
+
+inline std::optional<GameWorld> parseGameWorld(std::string_view str) {
+  if (str.empty() || str == "flat")
+    return GameWorld::FLAT;
+  if (str == "rail")
+    return GameWorld::RAIL;
+  return std::nullopt;
+}
