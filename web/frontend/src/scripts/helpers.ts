@@ -61,14 +61,3 @@ export function findPlayerById(gs: GameState, id: number) {
         .flatMap((t) => t?.players ?? [])
         .find((p) => p && p.id === id);
 }
-
-export function rotateNegY(v: Vec3, angle: number): Vec3 {
-  const c = Math.cos(-angle);
-  const s = Math.sin(-angle);
-
-  return {
-    x: c * v.x + s * v.z,
-    y: v.y,
-    z: -s * v.x + c * v.z,
-  };
-}
