@@ -5,6 +5,7 @@ add_executable(supergame-server-tests
     test_inbound.cpp
     test_team_switch.cpp
     test_wire_format.cpp
+    test_world.cpp
 )
 
 target_link_libraries(supergame-server-tests PRIVATE
