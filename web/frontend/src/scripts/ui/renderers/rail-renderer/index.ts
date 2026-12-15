@@ -13,6 +13,7 @@ import {
 import { NORMALIZED_COLORS, type RGBA } from "../colors";
 import { loadMesh, prepareMeshForRendering } from "./meshes";
 import shaderSource from "./shader.wgsl?raw";
+import { Starfield } from "./starfield";
 
 const canvas = document.getElementById("rail-game") as HTMLCanvasElement;
 const dpr = window.devicePixelRatio || 1;
@@ -153,8 +154,9 @@ type EntitiesFillResult = {
 
 class RailRenderer {
   private static readonly FLOATS_PER_INSTANCE = 11; // position (3), size (3), color (4), yaw (1)
-  // 4 players + 80 enemies + 1 boss + 256 bullets + overlay (<= 4 aim lines + 256 markers) (total rounded up)
-  private static readonly MAX_INSTANCES = 1024;
+  // Stars (600, shared) + per view, up to 2 views: 4 players + 80 enemies + 1 boss
+  // + 256 bullets + overlay (<= 1 aim line + 256 markers) (total rounded up)
+  private static readonly MAX_INSTANCES = 2048;
 
   private static readonly UNIT_CUBE_VERTICES = unitCubeVertices();
   private static readonly UNIT_CUBE_VERTEX_COUNT =
@@ -218,6 +220,8 @@ class RailRenderer {
   private meshPipeline: GPURenderPipeline | null = null;
 
   private lastFrame = performance.now();
+
+  private starfield = new Starfield();
 
   private views: Record<number, CameraView> = {};
 
@@ -588,6 +592,8 @@ class RailRenderer {
     gs: GameState,
     prevGs: GameState | null,
     playerIds: PlayerIds,
+    dt: number,
+    starsCount: number,
   ) {
     const alivePartner = (playerId: number) => {
       if (gs.mode === "coop")
@@ -608,10 +614,7 @@ class RailRenderer {
       return alivePartner(me.id) || me;
     };
 
-    let base = 0;
-    const now = performance.now();
-    const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
-    this.lastFrame = now;
+    let base = starsCount;
 
     const w = canvas.width / countOptional(playerIds);
 
@@ -694,6 +697,7 @@ class RailRenderer {
       pass.setViewport(i * w, 0, w, canvas.height, 0, 1);
       pass.setScissorRect(i * w, 0, w, canvas.height);
       pass.setBindGroup(0, view.bindGroup);
+      this.encodeStarsDraw(pass, starsCount);
       base = this.encodeDraws(pass, gs, player, impactsOnPlayer(player), base);
     }
 
@@ -738,7 +742,21 @@ class RailRenderer {
       this.initCameraView(findPlayerById(gs, id)!);
     }
 
-    const count = this.drawEachCameraView(pass, gs, prevGs, playerIds);
+    const now = performance.now();
+    const dt = Math.min((now - this.lastFrame) / 1000, 0.1);
+    this.lastFrame = now;
+
+    this.starfield.update(dt, gs.mode === "coop");
+    const starsCount = this.fillStars();
+
+    const count = this.drawEachCameraView(
+      pass,
+      gs,
+      prevGs,
+      playerIds,
+      dt,
+      starsCount,
+    );
 
     this.device.queue.writeBuffer(
       this.instanceBuffer!,
@@ -750,6 +768,29 @@ class RailRenderer {
 
     pass.end();
     this.device.queue.submit([encoder.finish()]);
+  }
+
+  /// Stars go first in the instance buffer, filled once and drawn by every view.
+  private fillStars() {
+    let count = 0;
+
+    this.starfield.forEach(({ position, size, color }) => {
+      count = this.put(
+        count,
+        position,
+        { x: size, y: size, z: size },
+        color,
+        0,
+      );
+    });
+
+    return count;
+  }
+
+  private encodeStarsDraw(pass: GPURenderPassEncoder, starsCount: number) {
+    pass.setPipeline(this.pipeline!);
+    pass.setVertexBuffer(0, this.cubeVertexBuffer!);
+    pass.draw(RailRenderer.UNIT_CUBE_VERTEX_COUNT, starsCount, 0, 0);
   }
 
   private fillCoopGameEntities(

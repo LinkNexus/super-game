@@ -166,6 +166,8 @@ EMSCRIPTEN_BINDINGS(supergame) {
 
   emscripten::constant("FLAT_WORLD_FIELD_BOUNDS_MIN", FlatWorld::FIELD_BOUNDS.min);
   emscripten::constant("FLAT_WORLD_FIELD_BOUNDS_MAX", FlatWorld::FIELD_BOUNDS.max);
+  emscripten::constant("RAIL_WORLD_FIELD_BOUNDS_MIN", RailWorld::FIELD_BOUNDS.min);
+  emscripten::constant("RAIL_WORLD_FIELD_BOUNDS_MAX", RailWorld::FIELD_BOUNDS.max);
 
   emscripten::constant("SIM_PLAYER_SIZE", PlayerSimState::SIZE);
 
