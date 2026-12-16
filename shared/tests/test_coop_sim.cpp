@@ -440,4 +440,35 @@ TEST(boss_burst_length_is_the_same_for_every_player_count) {
     CHECK_EQ(burstVolleys(n), solo);
 }
 
+/// A successive shot flies at its player from where it leaves the boss's
+/// nose, not from the boss's centre: aimed from the centre, it passed beside
+/// an off-centre player.
+TEST(boss_successive_shots_aim_from_their_spawn_point) {
+  BossSimState boss{};
+  boss.init(FlatWorld::BOSS_ENTRANCE, 1);
+  boss.shooting_pattern = BossPattern::SUCCESSIVE_SHOTS;
+  boss.phase2_shooting_cooldown = 0;
+
+  const mathlib::Vec3f player{-150, 0, -340};
+  std::array<std::optional<mathlib::Vec3f>, MAX_PLAYERS_COOP> players{};
+  players[0] = player;
+
+  BulletsPool pool{};
+  pool.init();
+  boss.spawnBullets(
+      &FlatWorld::bossBulletsSpreadDirections, FIXED_DT, players, pool, FlatWorld::BOSS_BULLETS_SPEED
+  );
+
+  const auto shot = std::find_if(pool.bullets.begin(), pool.bullets.end(), [](const auto &b) {
+    return b.active;
+  });
+  REQUIRE(shot != pool.bullets.end());
+
+  const auto flying = shot->velocity.normalized();
+  const auto toPlayer = (player - shot->position).normalized();
+  CHECK_NEAR(flying.x, toPlayer.x, 1e-4f);
+  CHECK_NEAR(flying.y, toPlayer.y, 1e-4f);
+  CHECK_NEAR(flying.z, toPlayer.z, 1e-4f);
+}
+
 } // namespace
