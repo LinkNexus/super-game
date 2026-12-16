@@ -14,6 +14,7 @@
 add_library(supergame-server-lib STATIC
     src/game.cpp
     src/game_manager.cpp
+    src/handshake.cpp
 )
 
 # No uWS here, deliberately. The transport sits behind the `WsConnection`
