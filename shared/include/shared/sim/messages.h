@@ -49,7 +49,7 @@ void from_json(const nlohmann::json &j, E &value) {
 } // namespace nlohmann
 
 namespace shared::sim {
-static inline auto isNameValid(const std::string_view name) {
+inline auto isNameValid(const std::string_view name) {
   for (const auto &c : name) {
     if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'))
       return false;

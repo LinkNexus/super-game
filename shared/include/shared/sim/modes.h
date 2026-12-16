@@ -6,7 +6,7 @@
 #include <variant>
 
 namespace shared::sim {
-static inline void setBulletsPoolState(ActiveBulletsPoolState &state, BulletsPool &pool) {
+inline void setBulletsPoolState(ActiveBulletsPoolState &state, BulletsPool &pool) {
   state.clear();
   state.reserve(pool.bullets.size());
 
