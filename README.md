@@ -1,4 +1,45 @@
-# Space Game
+# Super Game
+
+A Space Invaders-style shooter written in C++23, playable in the browser at
+**[supergame.levynkeneng.dev](https://supergame.levynkeneng.dev)**, in 2D or as a 3D on-rails
+corridor shooter.
+
+One deterministic simulation runs unchanged in three places: a headless game server, the native
+raylib client, and the browser through WebAssembly. Local and online play use the same rules,
+and the server is the authority online.
+
+## Features
+
+- **Two worlds.** *Flat* is the classic top-down 2D field. *Rail* is a 3D corridor seen from
+  behind the ship, rendered with raw WebGPU, with ship models and a starfield.
+- **Coop**, 1-4 players, against waves of enemies and a boss whose attacks scale with the
+  player count.
+- **PvP**, 1v1 or 2v2, teams facing each other.
+- **Local and online.** Two players can share one machine (split screen on Rail); online play
+  goes through a WebSocket server with lobbies, per-player ready and team switching, over JSON
+  or MessagePack.
+- **Mobile**, with touch controls in landscape.
+
+## Controls
+
+| | Player 1 | Player 2 (same machine) |
+|---|---|---|
+| Move | Arrow keys | W A S D |
+| Shoot | Space | J |
+
+On a touch screen, on-screen controls replace the keyboard.
+
+## Layout
+
+| Folder | What it holds |
+|---|---|
+| `shared/` | The simulation: entities, the Flat and Rail worlds, Coop and PvP rules, and the wire format. No engine, no I/O. |
+| `server/` | The headless game server (µWebSockets): matchmaking, lobbies, and the authoritative sim per game. |
+| `client/` | The native raylib client (Flat), local or online. |
+| `web/` | The browser client: `wasm/` binds the sim through Embind, `frontend/` is TypeScript + Vite with a canvas 2D renderer for Flat and a WebGPU one for Rail. |
+
+`ROADMAP.md` tracks the work phase by phase. The project started as a course project at HTW
+Berlin and continued past it as a learning project.
 
 ## Requirements
 
@@ -61,7 +102,7 @@ any other combination works too:
 cmake -S . -B build/mine -G Ninja -DBUILD_CLIENT=OFF -DBUILD_TESTS=OFF
 ```
 
-## Web (in progress)
+## Web
 
 The browser version lives in `web/`: `web/wasm/` compiles `shared/` to WebAssembly
 (Emscripten) and `web/frontend/` is a TypeScript + Vite app. Both need Emscripten and
@@ -102,3 +143,7 @@ ctest --preset tests                      # both suites
 
 `make test-debug` runs the same suites against an existing full `build/debug` tree instead
 of a second build directory.
+
+## License
+
+MIT, see `LICENSE`.
