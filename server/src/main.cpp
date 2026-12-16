@@ -3,6 +3,7 @@
 #include "constants.h"
 #include "game.h"
 #include "game_manager.h"
+#include "handshake.h"
 #include "internal/eventing/epoll_kqueue.h"
 #include "libusockets.h"
 #include "shared/helpers.h"
@@ -93,93 +94,31 @@ int main(int, char *[]) {
            // WebSocket itself with no access to the original request.
            .upgrade =
                [](auto *res, auto *req, auto *context) {
-                 const auto badRequest = [&res](const std::string_view reason) {
-                   res->writeStatus(std::string("400 Bad Request: ") + std::string(reason))->end();
-                 };
                  const auto offered = req->getHeader("sec-websocket-protocol");
-                 const auto format = shared::negotiateWireFormat(offered);
+                 const auto handshake = parseHandshake(offered, [req](std::string_view key) {
+                   return req->getQuery(key);
+                 });
 
-                 if (!format) {
-                   badRequest("Unsupported WebSocket subprotocol");
+                 if (!handshake) {
+                   res->writeStatus("400 Bad Request: " + handshake.error())->end();
                    return;
                  }
 
-                 const auto worldStr = req->getQuery("world");
-                 const auto world = parseGameWorld(worldStr);
-
-                 if (!world) {
-                   badRequest("The selected world is not supported");
-                   return;
-                 }
-
-                 PerSocketData data{.game_world = *world, .connection = UwsConnection(*format)};
-
-                 auto teamSize = shared::toNumber<PlayerCount>(req->getQuery("team_size"));
-                 auto slotCount = shared::toNumber<PlayerCount>(req->getQuery("slots"));
-                 auto slotCountIsValid =
-                     slotCount && *slotCount > 0 && *slotCount <= MAX_PLAYERS_PER_CLIENT;
-
-                 auto initPlayers = [slotCount, players = &data.players_data.players, &req]() {
-                   std::array<std::string, MAX_PLAYERS_PER_CLIENT> names;
-
-                   for (std::size_t i{0}; i < slotCount; ++i) {
-                     auto reqName = req->getQuery("name" + std::to_string(i + 1));
-
-                     if (!shared::sim::isNameValid(reqName))
-                       return false;
-
-                     names[i] = std::string(reqName);
-                   }
-
-                   for (std::size_t i{0}; i < slotCount; ++i) {
-                     auto &[_, name] = (*players)[i].emplace();
-                     name = names[i];
-                   }
-
-                   return true;
+                 PerSocketData data{
+                     .game_type = handshake->game_type,
+                     .game_world = handshake->world,
+                     .connection = UwsConnection(handshake->format),
                  };
 
-                 if (!teamSize && slotCountIsValid) {
-                   if (!initPlayers()) {
-                     badRequest("At least one player name is invalid");
-                     return;
-                   }
-
-                   data.game_type = CoopGameType{};
-                 } else if (teamSize && slotCountIsValid) {
-                   auto teamCount = shared::toNumber<TeamCount>(req->getQuery("team_count"));
-                   auto teamCountIsValid = teamCount && *teamCount > 0 && *teamCount <= MAX_TEAMS;
-                   auto teamSizeIsValid = *teamSize > 0 && *teamSize <= MAX_PLAYERS_PER_TEAM;
-
-                   if (teamSizeIsValid && teamCountIsValid && *slotCount <= *teamSize) {
-                     if (!initPlayers()) {
-                       badRequest("At least one player name is invalid");
-                       return;
-                     }
-                     data.game_type = PvPGameType{.team_size = *teamSize, .team_count = *teamCount};
-                   } else {
-                     badRequest(
-                         "Invalid team_size or team_count query parameter: "
-                         "team_size must be in [1, " +
-                         std::to_string(MAX_PLAYERS_PER_TEAM) + "] and team_count must be in [1, " +
-                         std::to_string(MAX_TEAMS) + "]"
-                     );
-                     return;
-                   }
-
-                 } else {
-                   badRequest(
-                       "Invalid query parameters: either team_size or slots must be specified, "
-                       "and slots must be in [1, " +
-                       std::to_string(MAX_PLAYERS_PER_CLIENT) + "]"
-                   );
-                   return;
+                 for (std::size_t i = 0; i < handshake->names.size(); ++i) {
+                   if (handshake->names[i])
+                     data.players_data.players[i].emplace(ServerPlayerId{}, *handshake->names[i]);
                  }
 
                  res->template upgrade<PerSocketData>(
                      std::move(data),
                      req->getHeader("sec-websocket-key"),
-                     offered.empty() ? std::string_view{} : shared::subprotocolName(*format),
+                     offered.empty() ? std::string_view{} : shared::subprotocolName(handshake->format),
                      req->getHeader("sec-websocket-extensions"),
                      context
                  );
