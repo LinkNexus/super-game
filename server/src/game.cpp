@@ -5,6 +5,7 @@
 #include "shared/sim/modes.h"
 #include "shared/sim/types.h"
 #include "types.h"
+#include <cassert>
 #include <cstddef>
 #include <utility>
 
@@ -19,6 +20,10 @@ CoopGame::CoopGame(GameWorld world) {
 }
 
 PvPGame::PvPGame(PlayerCount team_size, PlayerCount team_count, GameWorld world) {
+  // The handshake validates both; past these, team_ids_ and the rosters overflow.
+  assert(team_count > 0 && team_count <= MAX_TEAMS);
+  assert(team_size > 0 && team_size <= MAX_PLAYERS_PER_TEAM);
+
   team_size_ = team_size;
   team_count_ = team_count;
 
