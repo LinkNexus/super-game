@@ -11,10 +11,10 @@
 
 namespace shared::sim {
 // Both worlds have the player's z-axis locked to the same value, so...
-constexpr static inline auto PLAYER_Z_OFFSET = 60.0f;
+inline constexpr auto PLAYER_Z_OFFSET = 60.0f;
 
 // Simply because it is the same for both worlds
-static inline auto playerEntranceImpl(
+inline auto playerEntranceImpl(
     const mathlib::Cuboidf &field, const mathlib::Vec2f &xYRatios, float orientation
 ) {
   constexpr auto PLAYER_INITIAL_Z_OFFSET = 100.0f;
@@ -34,7 +34,7 @@ static inline auto playerEntranceImpl(
 
 // It is basically the same for both worlds, so a common function is used here. Will change this if
 // logic for one/both changes in the future
-static inline constexpr auto formationEntranceImpl(
+constexpr auto formationEntranceImpl(
     const mathlib::Cuboidf &field,
     const FormationShape &formation,
     EnemyCount activeEnemies,
@@ -99,7 +99,7 @@ concept World = PlayerConstraints<W> && EnemyConstraints<W> && BossConstraints<W
   { W::BULLET_BOUNDS } -> std::convertible_to<mathlib::Cuboidf>;
 };
 
-static inline auto axis(Button buttons, Button negative, Button positive) {
+inline auto axis(Button buttons, Button negative, Button positive) {
   return (buttonsHave(buttons, positive) ? 1.f : 0.f) -
          (buttonsHave(buttons, negative) ? 1.f : 0.f);
 }
@@ -350,5 +350,23 @@ struct RailWorld {
     }
   }
 };
+
+/// No shot may skip through a target between two ticks (L46): it moves less
+/// per tick than its own length plus the thinnest thing it must hit.
+template <World W> constexpr bool shotsCannotTunnel() {
+  constexpr auto bullet = BulletSimState::SIZE;
+  constexpr auto player = PlayerSimState::SIZE * PlayerSimState::HITBOX_SCALE;
+
+  constexpr auto bossStep = W::BOSS_BULLETS_SPEED * FIXED_DT;
+  constexpr auto playerStep = BulletSimState::SPEED * FIXED_DT;
+
+  // Boss shots at a player, head-on (z) and, for the fan, sideways (x).
+  return bossStep < bullet.z + player.z && bossStep < bullet.x + player.x &&
+         // Player shots at an enemy, and at the other team in PvP.
+         playerStep < bullet.z + EnemySimState::SIZE.z && playerStep < bullet.z + player.z;
+}
+
+static_assert(shotsCannotTunnel<FlatWorld>());
+static_assert(shotsCannotTunnel<RailWorld>());
 
 } // namespace shared::sim
