@@ -7,23 +7,23 @@
 /// the headless server's authoritative simulation.
 namespace shared::sim {
 /// Fixed simulation timestep (seconds) driving GameSim::step() at 60 Hz.
-static constexpr float FIXED_DT = 1.0f / 60.0f;
+inline constexpr float FIXED_DT = 1.0f / 60.0f;
 /// Capacity of the fixed-size bullet pool shared by player/enemy/boss shots.
-static constexpr BulletCount MAX_BULLETS = 256;
+inline constexpr BulletCount MAX_BULLETS = 256;
 /// Score awarded to a player for each enemy or boss hit they land.
-static constexpr int POINTS_PER_HIT = 10;
+inline constexpr int POINTS_PER_HIT = 10;
 
-static constexpr PlayerCount MAX_PLAYERS_COOP = 4;
+inline constexpr PlayerCount MAX_PLAYERS_COOP = 4;
 
-static constexpr TeamCount MAX_TEAMS = 2;
+inline constexpr TeamCount MAX_TEAMS = 2;
 
-static constexpr PlayerCount MAX_PLAYERS_PER_TEAM = 2;
+inline constexpr PlayerCount MAX_PLAYERS_PER_TEAM = 2;
 
-static constexpr PlayerCount MAX_PLAYERS_PER_CLIENT = 2;
+inline constexpr PlayerCount MAX_PLAYERS_PER_CLIENT = 2;
 
-static constexpr EnemyCount MAX_ENEMIES = 80;
+inline constexpr EnemyCount MAX_ENEMIES = 80;
 
-static constexpr auto MAX_PLAYERS_PER_GAME =
+inline constexpr auto MAX_PLAYERS_PER_GAME =
     std::max<PlayerCount>(MAX_PLAYERS_COOP, MAX_TEAMS *MAX_PLAYERS_PER_TEAM);
 
 constexpr std::size_t MAX_NAME_LENGTH = 9;

@@ -14,7 +14,7 @@ namespace shared {
 
 enum class WireFormat { JSON, MSGPACK };
 
-static inline std::string encode(const nlohmann::json &envelope,
+inline std::string encode(const nlohmann::json &envelope,
                                  WireFormat format) {
   switch (format) {
   case WireFormat::MSGPACK: {
@@ -28,7 +28,7 @@ static inline std::string encode(const nlohmann::json &envelope,
   }
 }
 
-static inline nlohmann::json decode(std::string_view frame, WireFormat format) {
+inline nlohmann::json decode(std::string_view frame, WireFormat format) {
   switch (format) {
   case WireFormat::MSGPACK:
     return nlohmann::json::from_msgpack(frame.begin(), frame.end());
@@ -39,7 +39,7 @@ static inline nlohmann::json decode(std::string_view frame, WireFormat format) {
   }
 }
 
-static constexpr inline std::string_view subprotocolName(WireFormat format) {
+constexpr std::string_view subprotocolName(WireFormat format) {
   switch (format) {
   case WireFormat::MSGPACK:
     return "supergame.msgpack";
@@ -50,13 +50,13 @@ static constexpr inline std::string_view subprotocolName(WireFormat format) {
   }
 }
 
-static constexpr std::array<std::pair<std::string_view, WireFormat>, 2>
+inline constexpr std::array<std::pair<std::string_view, WireFormat>, 2>
     wireFormatSubprotocols = {
         std::pair{"supergame.json", WireFormat::JSON},
         std::pair{"supergame.msgpack", WireFormat::MSGPACK},
 };
 
-static inline std::optional<WireFormat>
+inline std::optional<WireFormat>
 negotiateWireFormat(const std::string_view offered) {
   if (offered.empty())
     return WireFormat::JSON;
