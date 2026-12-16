@@ -82,7 +82,7 @@ void shared::sim::BossSimState::spawnBullets(
 
         bulletsPool.spawn(
             bulletSpawnPosition,
-            (p.value() - position).normalized().scaledBy(bulletsSpeed),
+            (p.value() - bulletSpawnPosition).normalized().scaledBy(bulletsSpeed),
             BulletType::ENEMY
         );
       }
